@@ -12,12 +12,14 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { triggerLightHaptic, useAppUpdater, useSystemState } from './src/hooks';
 import {
   FocusScreen,
+  ManualScreen,
   MissionsScreen,
   SettingsScreen,
   ShopAndGatesScreen,
   StatusScreen,
   TrainingScreen,
 } from './src/screens';
+import type { ManualTargetTab } from './src/lib';
 import { theme } from './src/theme';
 
 type TabKey = 'status' | 'missions' | 'training' | 'focus' | 'shop' | 'settings';
@@ -38,6 +40,7 @@ const TABS: ReadonlyArray<{
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('status');
+  const [manualOpen, setManualOpen] = useState(false);
   const system = useSystemState();
   const updater = useAppUpdater();
 
@@ -47,7 +50,18 @@ export default function App() {
   const rankColor = theme.colors.ranks[system.state.player.rank];
 
   const handleSelectTab = (tab: TabKey) => {
+    setManualOpen(false);
     setActiveTab(tab);
+    void triggerLightHaptic(system.state.settings.hapticsEnabled);
+  };
+
+  const handleNavigateFromManual = (tab: ManualTargetTab) => {
+    setActiveTab(tab);
+    setManualOpen(false);
+  };
+
+  const handleToggleManual = () => {
+    setManualOpen((prev) => !prev);
     void triggerLightHaptic(system.state.settings.hapticsEnabled);
   };
 
@@ -63,10 +77,27 @@ export default function App() {
               Nv.{system.state.player.level} · {system.state.player.gold} monedas
             </Text>
           </View>
-          <View style={[styles.topRankBadge, { borderColor: rankColor }]}>
-            <Text style={[styles.topRankText, { color: rankColor }]}>
-              RANGO {system.state.player.rank}
-            </Text>
+          <View style={styles.topBarRight}>
+            <View style={[styles.topRankBadge, { borderColor: rankColor }]}>
+              <Text style={[styles.topRankText, { color: rankColor }]}>
+                RANGO {system.state.player.rank}
+              </Text>
+            </View>
+            <Pressable
+              style={[
+                styles.helpBtn,
+                manualOpen && styles.helpBtnActive,
+              ]}
+              onPress={handleToggleManual}
+              accessibilityLabel="Abrir Manual del Sistema"
+              hitSlop={6}
+            >
+              <Ionicons
+                name={manualOpen ? 'help-circle' : 'help-circle-outline'}
+                size={22}
+                color={manualOpen ? theme.colors.bg : theme.colors.primary}
+              />
+            </Pressable>
           </View>
         </View>
 
@@ -77,14 +108,22 @@ export default function App() {
         ) : null}
 
         <View style={styles.body}>
-          {activeTab === 'status' ? (
+          {manualOpen ? (
+            <ManualScreen
+              hapticsEnabled={system.state.settings.hapticsEnabled}
+              onNavigateToTab={handleNavigateFromManual}
+              onClose={() => setManualOpen(false)}
+            />
+          ) : null}
+
+          {!manualOpen && activeTab === 'status' ? (
             <StatusScreen
               state={system.state}
               onAllocateStat={system.allocateStatPoint}
             />
           ) : null}
 
-          {activeTab === 'missions' ? (
+          {!manualOpen && activeTab === 'missions' ? (
             <MissionsScreen
               state={system.state}
               onCompleteQuest={system.completeQuest}
@@ -95,7 +134,7 @@ export default function App() {
             />
           ) : null}
 
-          {activeTab === 'training' ? (
+          {!manualOpen && activeTab === 'training' ? (
             <TrainingScreen
               state={system.state}
               onLogSet={system.logWorkoutSet}
@@ -104,14 +143,14 @@ export default function App() {
             />
           ) : null}
 
-          {activeTab === 'focus' ? (
+          {!manualOpen && activeTab === 'focus' ? (
             <FocusScreen
               state={system.state}
               onCompleteSession={system.completeFocusSession}
             />
           ) : null}
 
-          {activeTab === 'shop' ? (
+          {!manualOpen && activeTab === 'shop' ? (
             <ShopAndGatesScreen
               state={system.state}
               onBuyItem={system.buyShopItem}
@@ -122,7 +161,7 @@ export default function App() {
             />
           ) : null}
 
-          {activeTab === 'settings' ? (
+          {!manualOpen && activeTab === 'settings' ? (
             <SettingsScreen
               state={system.state}
               currentVersion={updater.currentVersion}
@@ -139,13 +178,14 @@ export default function App() {
               onExportBackup={system.exportBackupJson}
               onImportBackup={system.importBackupJson}
               onResetProgress={system.resetProgress}
+              onOpenManual={() => setManualOpen(true)}
             />
           ) : null}
         </View>
 
         <View style={styles.tabBar}>
           {TABS.map((tab) => {
-            const focused = activeTab === tab.key;
+            const focused = !manualOpen && activeTab === tab.key;
             return (
               <Pressable
                 key={tab.key}
@@ -242,12 +282,31 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: theme.colors.textSecondary,
   },
+  topBarRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
   topRankBadge: {
     borderWidth: 1,
     borderRadius: theme.radius.pill,
     paddingHorizontal: theme.spacing.sm,
     paddingVertical: 4,
     backgroundColor: theme.colors.surfaceElevated,
+  },
+  helpBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: theme.colors.borderActive,
+    backgroundColor: theme.colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  helpBtnActive: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
   },
   topRankText: {
     fontSize: 10,

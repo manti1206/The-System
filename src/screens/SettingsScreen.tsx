@@ -36,6 +36,7 @@ interface SettingsScreenProps {
   onExportBackup: () => string;
   onImportBackup: (rawJson: string) => { ok: boolean; message: string };
   onResetProgress: () => void;
+  onOpenManual: () => void;
 }
 
 const EQUIPMENT_OPTIONS: ReadonlyArray<{ key: EquipmentProfile; label: string }> = [
@@ -64,6 +65,7 @@ export function SettingsScreen({
   onExportBackup,
   onImportBackup,
   onResetProgress,
+  onOpenManual,
 }: SettingsScreenProps) {
   const [nameInput, setNameInput] = useState(state.player.name);
   const [backupText, setBackupText] = useState('');
@@ -108,6 +110,33 @@ export function SettingsScreen({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
+      <Pressable
+        style={styles.manualCard}
+        onPress={() => {
+          void triggerLightHaptic(state.settings.hapticsEnabled);
+          onOpenManual();
+        }}
+      >
+        <View style={styles.manualIconWrap}>
+          <Ionicons
+            name="book-outline"
+            size={22}
+            color={theme.colors.primary}
+          />
+        </View>
+        <View style={styles.manualTextWrap}>
+          <Text style={styles.manualTitle}>Manual / Guía del Sistema</Text>
+          <Text style={styles.manualDesc}>
+            Aprende cómo funcionan los rangos, stall check, Pomodoro y respaldos.
+          </Text>
+        </View>
+        <Ionicons
+          name="chevron-forward"
+          size={20}
+          color={theme.colors.primary}
+        />
+      </Pressable>
+
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>PERFIL Y EQUIPO</Text>
 
@@ -360,6 +389,40 @@ const styles = StyleSheet.create({
     padding: theme.spacing.lg,
     gap: theme.spacing.lg,
     paddingBottom: theme.spacing.xxl,
+  },
+  manualCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.borderActive,
+    borderWidth: 1,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.lg,
+  },
+  manualIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.primarySoft,
+    borderColor: theme.colors.borderActive,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  manualTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  manualTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: theme.colors.primary,
+  },
+  manualDesc: {
+    fontSize: 12,
+    lineHeight: 16,
+    color: theme.colors.textSecondary,
   },
   card: {
     backgroundColor: theme.colors.surface,

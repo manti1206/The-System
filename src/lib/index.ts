@@ -6,3 +6,4 @@ export * from './training';
 export * from './missions';
 export * from './shop';
 export * from './storage';
+export * from './manual';
