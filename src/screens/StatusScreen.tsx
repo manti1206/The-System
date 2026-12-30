@@ -191,7 +191,14 @@ export function StatusScreen({ state, onAllocateStat }: StatusScreenProps) {
                 disabled={player.statPoints <= 0}
                 onPress={() => handleAllocate(item.key)}
               >
-                <Text style={styles.plusBtnText}>+1</Text>
+                <Text
+                  style={[
+                    styles.plusBtnText,
+                    player.statPoints <= 0 && styles.plusBtnTextDisabled,
+                  ]}
+                >
+                  +1
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -432,12 +439,17 @@ const styles = StyleSheet.create({
   },
   plusBtnDisabled: {
     backgroundColor: theme.colors.surfaceElevated,
-    opacity: 0.45,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    opacity: 1,
   },
   plusBtnText: {
     fontSize: 12,
     fontWeight: '800',
     color: theme.colors.bg,
+  },
+  plusBtnTextDisabled: {
+    color: theme.colors.textSecondary,
   },
   summaryRow: {
     flexDirection: 'row',

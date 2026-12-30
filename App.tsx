@@ -88,6 +88,7 @@ export default function App() {
             <MissionsScreen
               state={system.state}
               onCompleteQuest={system.completeQuest}
+              onUncompleteQuest={system.uncompleteQuest}
               onAddHabit={system.addCustomHabit}
               onDeleteQuest={system.deleteQuest}
               onCompletePenaltyTask={system.completePenaltyTask}

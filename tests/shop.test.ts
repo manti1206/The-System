@@ -11,6 +11,7 @@ import {
   evaluateBossGates,
   isBossFightReadyToComplete,
   purchaseShopItem,
+  revertBossFightTask,
   toggleEquipItem,
   useConsumableItem,
 } from '../src/lib/shop';
@@ -110,5 +111,12 @@ describe('boss gates progression', () => {
     fight = advanceBossFightTask(fight, 'focus', 15);
     fight = advanceBossFightTask(fight, 'missions', 2);
     assert.equal(isBossFightReadyToComplete(fight), true);
+
+    fight = revertBossFightTask(fight, 'missions', 1);
+    assert.equal(isBossFightReadyToComplete(fight), false);
+    assert.equal(fight.tasks.find((t) => t.id === 'missions-e')?.progress, 1);
+
+    fight = revertBossFightTask(fight, 'missions', 10);
+    assert.equal(fight.tasks.find((t) => t.id === 'missions-e')?.progress, 0);
   });
 });

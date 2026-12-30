@@ -25,6 +25,8 @@ import {
   isBossFightReadyToComplete,
   parseAndValidateSystemBackup,
   purchaseShopItem,
+  revertBossFightTask,
+  revertXpGain,
   serializeSystemBackup,
   toggleEquipItem,
   useConsumableItem,
@@ -318,6 +320,7 @@ export function useSystemState() {
         ).length;
         const shouldBumpStreak =
           Boolean(target.isDaily) && dailyCompletedCountBefore === 0;
+        const hadActiveBoss = Boolean(prev.activeBossFight);
 
         const reward = awardXpAndGold(
           {
@@ -333,6 +336,22 @@ export function useSystemState() {
           todayIso,
           target.statRewards,
           target.statPointsReward,
+        );
+
+        const questsWithSnapshot = reward.state.quests.map((q) =>
+          q.id === questId
+            ? {
+                ...q,
+                grantedReward: {
+                  xp: reward.grantedXp,
+                  gold: reward.grantedGold,
+                  statPoints: target.statPointsReward,
+                  statRewards: target.statRewards,
+                  bumpedStreak: shouldBumpStreak,
+                  advancedBoss: hadActiveBoss,
+                },
+              }
+            : q,
         );
 
         const nextStreak = shouldBumpStreak
@@ -352,6 +371,7 @@ export function useSystemState() {
 
         return {
           ...reward.state,
+          quests: questsWithSnapshot,
           player: {
             ...reward.state.player,
             streak: nextStreak,
@@ -364,6 +384,120 @@ export function useSystemState() {
     },
     [],
   );
+
+  const uncompleteQuest = useCallback((questId: string): ActionResult => {
+    const todayIso = getTodayIsoDate();
+    let result: ActionResult = {
+      ok: false,
+      message: 'Esta misión no está completada.',
+    };
+
+    setState((prev) => {
+      const target = prev.quests.find((q) => q.id === questId);
+      if (!target || target.status !== 'completed') {
+        return prev;
+      }
+
+      const granted = target.grantedReward ?? {
+        xp: target.expReward,
+        gold: target.goldReward,
+        statPoints: target.statPointsReward,
+        statRewards: target.statRewards,
+        bumpedStreak: false,
+        advancedBoss: false,
+      };
+
+      const updatedQuests = prev.quests.map((q) =>
+        q.id === questId
+          ? {
+              ...q,
+              status: 'active' as const,
+              progress: 0,
+              completedAt: undefined,
+              grantedReward: undefined,
+            }
+          : q,
+      );
+
+      const xpResult = revertXpGain(
+        {
+          level: prev.player.level,
+          xp: prev.player.xp,
+          totalXp: prev.player.totalXp,
+          statPoints: Math.max(0, prev.player.statPoints - granted.statPoints),
+          defeatedBossRanks: prev.player.defeatedBossRanks,
+        },
+        granted.xp,
+      );
+
+      const nextStats = { ...prev.player.stats };
+      if (granted.statRewards) {
+        for (const key of ['STR', 'VIT', 'AGI', 'INT', 'PER'] as const) {
+          const delta = granted.statRewards[key];
+          if (delta && delta > 0) {
+            nextStats[key] = Math.max(1, nextStats[key] - delta);
+          }
+        }
+      }
+
+      const vitals = calculateDerivedVitals(
+        xpResult.level,
+        nextStats.VIT,
+        nextStats.INT,
+      );
+
+      const nextXpEarnedToday =
+        prev.player.xpEarnedDate === todayIso
+          ? Math.max(0, prev.player.xpEarnedToday - granted.xp)
+          : prev.player.xpEarnedToday;
+
+      const dailyCompletedAfter = updatedQuests.filter(
+        (q) => q.isDaily && q.status === 'completed',
+      ).length;
+      const shouldDecrementStreak =
+        Boolean(target.isDaily) &&
+        dailyCompletedAfter === 0 &&
+        prev.player.streak > 0;
+
+      const nextBossFight =
+        prev.activeBossFight && granted.advancedBoss
+          ? revertBossFightTask(prev.activeBossFight, 'missions', 1)
+          : prev.activeBossFight;
+
+      result = {
+        ok: true,
+        message: `Misión desmarcada (-${granted.xp} XP · -${granted.gold} monedas).`,
+      };
+
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        quests: updatedQuests,
+        questsCleared: Math.max(0, prev.questsCleared - 1),
+        activeBossFight: nextBossFight,
+        player: {
+          ...prev.player,
+          level: xpResult.level,
+          xp: xpResult.xp,
+          totalXp: xpResult.totalXp,
+          gold: Math.max(0, prev.player.gold - granted.gold),
+          rank: xpResult.rankAfter,
+          stats: nextStats,
+          statPoints: xpResult.statPoints,
+          maxHp: vitals.maxHp,
+          hp: Math.min(vitals.maxHp, prev.player.hp),
+          maxMp: vitals.maxMp,
+          mp: Math.min(vitals.maxMp, prev.player.mp),
+          streak: shouldDecrementStreak
+            ? Math.max(0, prev.player.streak - 1)
+            : prev.player.streak,
+          xpEarnedToday: nextXpEarnedToday,
+        },
+      };
+    });
+
+    return result;
+  }, []);
 
   const addCustomHabit = useCallback((params: AddHabitParams): ActionResult => {
     const trimmed = params.title.trim();
@@ -937,6 +1071,7 @@ export function useSystemState() {
     hydrated,
     persistenceError,
     completeQuest,
+    uncompleteQuest,
     addCustomHabit,
     deleteQuest,
     completePenaltyTask,

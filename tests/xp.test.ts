@@ -10,6 +10,7 @@ import {
   getEffectiveRank,
   getLevelProgress,
   getRankForLevel,
+  revertXpGain,
   xpRequiredForLevel,
 } from '../src/lib/xp';
 
@@ -155,5 +156,77 @@ describe('applyDailyXpCap, getLevelProgress, and calculateDerivedVitals', () => 
       maxHp: 230,
       maxMp: 48,
     });
+  });
+});
+
+describe('revertXpGain', () => {
+  it('reverts XP within the same level and clamps at level 1 / 0 XP', () => {
+    const sameLevel = revertXpGain(
+      {
+        level: 2,
+        xp: 120,
+        totalXp: 320,
+        statPoints: 3,
+        defeatedBossRanks: [],
+      },
+      40,
+    );
+    assert.equal(sameLevel.level, 2);
+    assert.equal(sameLevel.xp, 80);
+    assert.equal(sameLevel.totalXp, 280);
+    assert.equal(sameLevel.levelsGained, 0);
+    assert.equal(sameLevel.statPoints, 3);
+
+    const floor = revertXpGain(
+      {
+        level: 1,
+        xp: 20,
+        totalXp: 20,
+        statPoints: 0,
+        defeatedBossRanks: [],
+      },
+      500,
+    );
+    assert.equal(floor.level, 1);
+    assert.equal(floor.xp, 0);
+    assert.equal(floor.totalXp, 0);
+    assert.equal(floor.levelsGained, 0);
+    assert.equal(floor.statPoints, 0);
+  });
+
+  it('drops levels, returns stat points, and recalculates rank when reverting across thresholds', () => {
+    const result = revertXpGain(
+      {
+        level: 6,
+        xp: 40,
+        totalXp: 1320,
+        statPoints: 5,
+        defeatedBossRanks: ['E'],
+      },
+      80,
+    );
+    assert.equal(result.level, 5);
+    assert.equal(result.xp, 320); // level 5 requires 360; 40 - 80 + 360 = 320
+    assert.equal(result.levelsGained, -1);
+    assert.equal(result.statPoints, 5 - STAT_POINTS_PER_LEVEL);
+    assert.equal(result.rankBefore, 'D');
+    assert.equal(result.rankAfter, 'E');
+  });
+
+  it('ignores zero, negative, and NaN XP reversions', () => {
+    const base = {
+      level: 3,
+      xp: 90,
+      totalXp: 530,
+      statPoints: 2,
+      defeatedBossRanks: [] as const,
+    };
+    for (const badAmount of [0, -50, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const result = revertXpGain(base, badAmount);
+      assert.equal(result.level, 3);
+      assert.equal(result.xp, 90);
+      assert.equal(result.totalXp, 530);
+      assert.equal(result.xpApplied, 0);
+    }
   });
 });

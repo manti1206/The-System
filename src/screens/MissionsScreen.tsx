@@ -21,6 +21,7 @@ import { theme } from '../theme';
 interface MissionsScreenProps {
   state: SystemState;
   onCompleteQuest: (questId: string) => { ok: boolean; message: string };
+  onUncompleteQuest: (questId: string) => { ok: boolean; message: string };
   onAddHabit: (params: {
     title: string;
     difficulty: QuestDifficulty;
@@ -42,6 +43,7 @@ const STAT_OPTIONS: readonly StatKey[] = ['STR', 'VIT', 'AGI', 'INT', 'PER'];
 export function MissionsScreen({
   state,
   onCompleteQuest,
+  onUncompleteQuest,
   onAddHabit,
   onDeleteQuest,
   onCompletePenaltyTask,
@@ -56,11 +58,15 @@ export function MissionsScreen({
 
   const capRatio = Math.min(1, state.player.xpEarnedToday / DAILY_XP_CAP);
 
-  const handleComplete = (questId: string) => {
-    const res = onCompleteQuest(questId);
+  const handleToggleQuest = (questId: string, completed: boolean) => {
+    const res = completed
+      ? onUncompleteQuest(questId)
+      : onCompleteQuest(questId);
     setFeedback(res.message);
     if (res.ok) {
-      void triggerSuccessHaptic(state.settings.hapticsEnabled);
+      void (completed
+        ? triggerLightHaptic(state.settings.hapticsEnabled)
+        : triggerSuccessHaptic(state.settings.hapticsEnabled));
     }
   };
 
@@ -177,12 +183,11 @@ export function MissionsScreen({
               </View>
               <Pressable
                 style={[styles.completeBtn, completed && styles.completeBtnDone]}
-                disabled={completed}
-                onPress={() => handleComplete(quest.id)}
+                onPress={() => handleToggleQuest(quest.id, completed)}
               >
                 <Ionicons
-                  name={completed ? 'checkmark-circle' : 'ellipse-outline'}
-                  size={20}
+                  name={completed ? 'arrow-undo-outline' : 'ellipse-outline'}
+                  size={18}
                   color={completed ? theme.colors.success : theme.colors.bg}
                 />
                 <Text
@@ -191,7 +196,7 @@ export function MissionsScreen({
                     completed && { color: theme.colors.success },
                   ]}
                 >
-                  {completed ? 'Hecha' : 'Listo'}
+                  {completed ? 'Deshacer' : 'Listo'}
                 </Text>
               </Pressable>
             </View>
@@ -299,11 +304,10 @@ export function MissionsScreen({
                       styles.smallActionBtn,
                       completed && styles.completeBtnDone,
                     ]}
-                    disabled={completed}
-                    onPress={() => handleComplete(quest.id)}
+                    onPress={() => handleToggleQuest(quest.id, completed)}
                   >
                     <Ionicons
-                      name={completed ? 'checkmark' : 'checkmark-outline'}
+                      name={completed ? 'arrow-undo-outline' : 'checkmark-outline'}
                       size={18}
                       color={completed ? theme.colors.success : theme.colors.bg}
                     />

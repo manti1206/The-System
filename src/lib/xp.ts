@@ -204,3 +204,44 @@ export function applyXpGain(
     rankAfter,
   };
 }
+
+export function revertXpGain(
+  state: XpStateInput,
+  amount: number,
+): XpGainResult {
+  const startLevel = sanitizePositiveInt(state.level, 1);
+  const startXp = Math.floor(sanitizeNonNegative(state.xp));
+  const startTotalXp = Math.floor(sanitizeNonNegative(state.totalXp));
+  const startStatPoints = Math.floor(sanitizeNonNegative(state.statPoints));
+  const xpReverted = Math.floor(sanitizeNonNegative(amount));
+
+  const rankBefore = getEffectiveRank(startLevel, state.defeatedBossRanks);
+
+  let level = startLevel;
+  let xp = startXp - xpReverted;
+  let levelsLost = 0;
+
+  while (xp < 0 && level > 1) {
+    level -= 1;
+    xp += xpRequiredForLevel(level);
+    levelsLost += 1;
+  }
+
+  if (xp < 0) {
+    xp = 0;
+  }
+
+  const rankAfter = getEffectiveRank(level, state.defeatedBossRanks);
+
+  return {
+    level,
+    xp,
+    totalXp: Math.max(0, startTotalXp - xpReverted),
+    statPoints: Math.max(0, startStatPoints - levelsLost * STAT_POINTS_PER_LEVEL),
+    levelsGained: levelsLost === 0 ? 0 : -levelsLost,
+    xpApplied: xpReverted === 0 ? 0 : -xpReverted,
+    xpToNextLevel: xpRequiredForLevel(level),
+    rankBefore,
+    rankAfter,
+  };
+}

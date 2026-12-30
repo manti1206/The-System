@@ -604,3 +604,30 @@ export function isBossFightReadyToComplete(fight: ActiveBossFight): boolean {
   if (fight.tasks.length === 0) return false;
   return fight.tasks.every((task) => task.progress >= task.target);
 }
+
+export function revertBossFightTask(
+  fight: ActiveBossFight,
+  kind: BossTaskKind,
+  amount: number,
+): ActiveBossFight {
+  if (!Number.isFinite(amount) || amount <= 0) return fight;
+  const def = getBossDefinitionById(fight.bossId);
+  if (!def) return fight;
+
+  const templateMap = new Map<string, BossTaskKind>();
+  for (const template of def.tasks) {
+    templateMap.set(template.id, template.kind);
+  }
+
+  const delta = Math.floor(amount);
+  return {
+    ...fight,
+    tasks: fight.tasks.map((task) => {
+      if (templateMap.get(task.id) !== kind) return task;
+      return {
+        ...task,
+        progress: Math.max(0, task.progress - delta),
+      };
+    }),
+  };
+}

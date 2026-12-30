@@ -234,7 +234,12 @@ export function ShopAndGatesScreen({
                     disabled={!check.ok}
                     onPress={() => handleBuy(item.id)}
                   >
-                    <Text style={styles.actionBtnText}>
+                    <Text
+                      style={[
+                        styles.actionBtnText,
+                        !check.ok && styles.actionBtnTextDisabled,
+                      ]}
+                    >
                       {check.ok ? 'Comprar' : 'Bloq.'}
                     </Text>
                   </Pressable>
@@ -312,7 +317,12 @@ export function ShopAndGatesScreen({
                       disabled={!fightReady}
                       onPress={handleClaimVictory}
                     >
-                      <Text style={styles.victoryBtnText}>
+                      <Text
+                        style={[
+                          styles.victoryBtnText,
+                          !fightReady && styles.actionBtnTextDisabled,
+                        ]}
+                      >
                         {fightReady
                           ? 'Reclamar victoria y ascender'
                           : 'Completa las tareas para vencer'}
@@ -327,7 +337,12 @@ export function ShopAndGatesScreen({
                       disabled={!challengeable}
                       onPress={() => handleStartBoss(gate.id)}
                     >
-                      <Text style={styles.actionBtnText}>
+                      <Text
+                        style={[
+                          styles.actionBtnText,
+                          !challengeable && styles.actionBtnTextDisabled,
+                        ]}
+                      >
                         {challengeable ? 'Desafiar Jefe' : 'Requisitos pendientes'}
                       </Text>
                     </Pressable>
@@ -480,15 +495,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   actionBtnDisabled: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceElevated,
+    borderColor: '#2a3c6e',
     borderWidth: 1,
-    opacity: 0.5,
+    opacity: 1,
   },
   actionBtnText: {
     fontSize: 12,
     fontWeight: '800',
     color: theme.colors.bg,
+  },
+  actionBtnTextDisabled: {
+    color: theme.colors.textSecondary,
   },
   bossCard: {
     backgroundColor: theme.colors.surfaceElevated,

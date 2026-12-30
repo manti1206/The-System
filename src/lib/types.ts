@@ -55,6 +55,15 @@ export interface InventoryItem {
   bonus?: GearBonus;
 }
 
+export interface QuestGrantedReward {
+  xp: number;
+  gold: number;
+  statPoints: number;
+  statRewards?: Partial<PlayerStats>;
+  bumpedStreak?: boolean;
+  advancedBoss?: boolean;
+}
+
 export interface Quest {
   id: string;
   title: string;
@@ -71,6 +80,7 @@ export interface Quest {
   isCustom?: boolean;
   createdAt: string;
   completedAt?: string;
+  grantedReward?: QuestGrantedReward;
 }
 
 export interface WorkoutSet {
