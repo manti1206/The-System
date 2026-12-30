@@ -23,6 +23,29 @@ export type ManualAvatarId =
   | 'merchant_boss'
   | 'core_settings';
 
+export type ManualDemoType =
+  | 'offline'
+  | 'xp'
+  | 'missions'
+  | 'e1rm'
+  | 'focus'
+  | 'shop_gates'
+  | 'backup';
+
+export type FlowNodeKind = 'action' | 'decision' | 'reward' | 'alert';
+
+export interface ManualFlowNode {
+  step: number;
+  label: string;
+  caption: string;
+  kind: FlowNodeKind;
+}
+
+export interface ManualLegendItem {
+  kind: FlowNodeKind;
+  label: string;
+}
+
 export interface ManualSection {
   id: string;
   order: number;
@@ -30,13 +53,28 @@ export interface ManualSection {
   category: ManualCategory;
   categoryLabel: string;
   avatar: ManualAvatarId;
+  demoType: ManualDemoType;
   summary: string;
+  flowNodes: readonly ManualFlowNode[];
   steps: readonly string[];
   example: string;
   tips: readonly string[];
+  undoHint: string;
   keywords: readonly string[];
   targetTab: ManualTargetTab;
   targetLabel: string;
+}
+
+export interface ManualQaItem {
+  id: string;
+  question: string;
+  category: ManualCategory;
+  shortAnswer: string;
+  why: string;
+  solutionSteps: readonly string[];
+  targetTab: ManualTargetTab;
+  targetLabel: string;
+  keywords: readonly string[];
 }
 
 export interface GlossaryEntry {
@@ -44,6 +82,13 @@ export interface GlossaryEntry {
   meaning: string;
   keywords: readonly string[];
 }
+
+export const MANUAL_LEGEND: readonly ManualLegendItem[] = [
+  { kind: 'action', label: 'Acción' },
+  { kind: 'decision', label: 'Regla / Decisión' },
+  { kind: 'reward', label: 'Recompensa' },
+  { kind: 'alert', label: 'Alerta / Bloqueo' },
+] as const;
 
 export const MANUAL_CATEGORIES: ReadonlyArray<{
   key: 'all' | ManualCategory;
@@ -64,350 +109,358 @@ export const MANUAL_QUICK_SEARCHES: readonly string[] = [
   'TDEE',
   'respaldo',
   'rango',
+  'calendario',
 ] as const;
 
 export const MANUAL_SECTIONS: readonly ManualSection[] = [
   {
     id: 'welcome',
     order: 1,
-    title: 'Bienvenida y filosofía de The System',
+    title: 'The System: Tu RPG Real',
     category: 'inicio',
     categoryLabel: 'Inicio',
     avatar: 'hunter_welcome',
-    summary:
-      'Tu progreso físico y mental convertido en RPG real, 100% offline-first y sin depender de servidores.',
+    demoType: 'offline',
+    summary: 'Entrenamiento, hábitos y enfoque 100% offline, sin IA ni servidores.',
+    flowNodes: [
+      { step: 1, label: 'Abre sin red', caption: 'Carga local instantánea', kind: 'action' },
+      { step: 2, label: 'Actúa hoy', caption: 'Misión, serie o Pomodoro', kind: 'action' },
+      { step: 3, label: 'Reglas locales', caption: 'XP, racha y stall check', kind: 'decision' },
+      { step: 4, label: 'Progreso guardado', caption: 'AsyncStorage + JSON', kind: 'reward' },
+    ],
     steps: [
-      'Abre la app cada día: todos tus datos se cargan al instante desde el almacenamiento local del dispositivo.',
-      'Completa misiones diarias, registra tus series reales y suma bloques de enfoque Pomodoro.',
-      'Configura tu equipo disponible y tu rol (General o Estudiante) en Ajustes para que las metas se adapten a tu vida real.',
-      'Usa el botón de ayuda (?) en la barra superior o desde Ajustes siempre que quieras consultar esta guía.',
+      'Carga instantánea desde tu teléfono.',
+      'Suma XP real con misiones, series y enfoque.',
+      'Revisa o corrige días pasados en el Calendario.',
     ],
-    example:
-      'Incluso sin internet ni señal en el gimnasio, puedes registrar series, completar misiones y consultar tus estadísticas. Todo se guarda automáticamente en el teléfono.',
-    tips: [
-      'No hay IA ni APIs externas: tus datos nunca salen de tu dispositivo.',
-      'La constancia importa más que la perfección; un hábito pequeño diario vence a una sesión extrema aislada.',
-    ],
-    keywords: [
-      'bienvenida',
-      'filosofia',
-      'offline',
-      'privacidad',
-      'sin internet',
-      'ia',
-      'servidor',
-      'guia',
-    ],
+    example: 'En modo avión dentro del gym todo funciona igual y queda guardado en el equipo.',
+    tips: ['Cero servidores ni suscripciones.', 'Constancia diaria > sesiones extremas.'],
+    undoHint: 'Usa el Calendario (ícono arriba) para mover o corregir cualquier día pasado.',
+    keywords: ['bienvenida', 'filosofia', 'offline', 'privacidad', 'sin internet', 'ia', 'calendario'],
     targetTab: 'status',
     targetLabel: 'Ir a Estado',
   },
   {
     id: 'status',
     order: 2,
-    title: 'Ventana de Estado (Status)',
+    title: 'Estado del Cazador',
     category: 'progreso',
     categoryLabel: 'Progreso',
     avatar: 'hunter_status',
-    summary:
-      'Tu panel principal de Cazador: nivel, XP, rango E–S, racha, monedas, HP/MP y tus 5 atributos.',
+    demoType: 'xp',
+    summary: 'Nivel, barra de XP, rango E–S, HP/MP, racha, monedas y 5 atributos.',
+    flowNodes: [
+      { step: 1, label: 'Gana XP', caption: 'Llena la barra del nivel', kind: 'action' },
+      { step: 2, label: 'Sube de nivel', caption: '+3 puntos libres', kind: 'reward' },
+      { step: 3, label: 'Reparte stats', caption: 'VIT→HP · INT→MP', kind: 'decision' },
+      { step: 4, label: 'Sube de rango', caption: 'Solo tras vencer jefe', kind: 'alert' },
+    ],
     steps: [
-      'Revisa la barra de XP para ver cuánto falta para subir de nivel (cada nivel otorga +3 puntos libres).',
-      'Vigila HP y MP: tu HP máximo depende de tu nivel y VIT; tu MP máximo depende de tu nivel e INT.',
-      'Cuando tengas puntos libres, toca +1 junto al atributo que quieras potenciar (STR, VIT, AGI, INT o PER).',
-      'Consulta la racha diaria, el resumen de misiones de hoy y si hay un Boss Gate activo.',
+      'Cada nivel otorga +3 puntos libres.',
+      'VIT sube HP máximo; INT sube MP máximo.',
+      'Monedas sirven en Tienda; Racha mide constancia.',
     ],
-    example:
-      'Al subir de Nivel 1 a Nivel 2 recibes 3 puntos libres. Si asignas +2 a VIT y +1 a INT, tu HP máximo sube +10 y tu MP máximo sube +2 al instante.',
-    tips: [
-      'Subir de nivel por sí solo no te promueve de rango: necesitas derrotar al guardián del Boss Gate correspondiente.',
-      'Error común: olvidar repartir los puntos libres después de completar varias misiones seguidas.',
-    ],
-    keywords: [
-      'estado',
-      'status',
-      'hp',
-      'mp',
-      'xp',
-      'racha',
-      'monedas',
-      'oro',
-      'nivel',
-      'str',
-      'vit',
-      'agi',
-      'int',
-      'per',
-      'puntos',
-    ],
+    example: 'Subir a Nivel 2 da 3 pts. Con +2 VIT ganas +10 HP máximo al instante.',
+    tips: ['Reparte tus puntos libres tras subir de nivel.', 'El rango E–S requiere derrotar su Boss Gate.'],
+    undoHint: 'Si desmarcas una misión, la XP y los puntos de ese nivel se ajustan solos.',
+    keywords: ['estado', 'status', 'hp', 'mp', 'xp', 'racha', 'monedas', 'nivel', 'str', 'vit', 'agi', 'int', 'per'],
     targetTab: 'status',
     targetLabel: 'Ir a Estado',
   },
   {
     id: 'missions',
     order: 3,
-    title: 'Misiones Diarias y Hábitos',
+    title: 'Misiones y Hábitos',
     category: 'progreso',
     categoryLabel: 'Progreso',
     avatar: 'scout_missions',
-    summary:
-      'Metas adaptativas según tu equipo y el día de la semana, tope diario de 260 XP y penalización opcional.',
+    demoType: 'missions',
+    summary: 'Diarias adaptativas, tope 260 XP/día, Deshacer y penalización opcional.',
+    flowNodes: [
+      { step: 1, label: 'Tipo de día', caption: 'Normal / Ligero / Descanso', kind: 'decision' },
+      { step: 2, label: 'Completa', caption: 'Tope 260 XP diarios', kind: 'action' },
+      { step: 3, label: 'Fallo opcional', caption: 'Penalización o Escudo', kind: 'alert' },
+      { step: 4, label: 'Recompensa', caption: 'XP + monedas + racha', kind: 'reward' },
+    ],
     steps: [
-      'Revisa el tipo de día arriba: Entrenamiento (carga normal), Recuperación ligera (jueves, volumen reducido) o Descanso (domingo, movilidad y mente).',
-      'Toca "Listo" al completar cada misión diaria o hábito personalizado; si te equivocaste, toca "Deshacer" para revertir XP, monedas, stats y progreso de jefe.',
-      'Vigila la barra de límite diario (DAILY_XP_CAP = 260 XP), pensada para mantener un progreso real y sostenible.',
-      'Crea tus propios hábitos configurando título, dificultad (E–S) y atributo principal.',
+      'Jueves es recuperación ligera; domingo es descanso.',
+      'Toca «Listo» para completar o «Deshacer» si fue error.',
+      'Crea hábitos propios (dificultad E–S).',
     ],
-    example:
-      'Si marcas "Flexiones (12 reps)" por error, solo vuelve a tocar el botón verde "Deshacer". El sistema descuenta exactamente lo que te dio esa misión y devuelve la tarjeta a pendiente.',
-    tips: [
-      'La Zona de Penalización es opcional (se activa en Ajustes). Si fallas un día de entrenamiento, te asigna 3 tareas de recuperación; el domingo no penaliza.',
-      'El Manto del Monarca otorga un Escudo de Racha que perdona 1 día perdido por semana.',
-    ],
-    keywords: [
-      'misiones',
-      'diarias',
-      'habitos',
-      'descanso',
-      'ligera',
-      'daily_xp_cap',
-      '260',
-      'deshacer',
-      'penalizacion',
-      'escudo',
-      'racha',
-    ],
+    example: 'Si el domingo no entrenas no pierdes racha; con Escudo perdonas 1 día extra/semana.',
+    tips: ['La penalización es opcional en Ajustes.', 'DAILY_XP_CAP = 260 evita quemarte en 1 día.'],
+    undoHint: 'Toca «Deshacer» en cualquier misión hecha o muévela desde el Calendario.',
+    keywords: ['misiones', 'diarias', 'habitos', 'descanso', 'ligera', 'daily_xp_cap', 'deshacer', 'penalizacion', 'escudo', 'racha'],
     targetTab: 'missions',
     targetLabel: 'Ir a Misiones',
   },
   {
     id: 'training',
     order: 4,
-    title: 'Entrenamiento Real',
+    title: 'Entrenamiento y Biometría',
     category: 'entrenamiento',
     categoryLabel: 'Entreno',
     avatar: 'athlete_training',
-    summary:
-      'Registra series reales con cálculo de e1RM, descanso con háptica, alertas de stall check y biometría.',
+    demoType: 'e1rm',
+    summary: 'Series reales, e1RM en vivo, descanso háptico, stall check e IMC/BMR/TDEE.',
+    flowNodes: [
+      { step: 1, label: 'Elige ejercicio', caption: 'Filtrado por equipo', kind: 'action' },
+      { step: 2, label: 'Peso × Reps', caption: 'Calcula e1RM Epley', kind: 'reward' },
+      { step: 3, label: 'Descanso háptico', caption: '60 / 90 / 120 / 150 s', kind: 'action' },
+      { step: 4, label: 'Stall check', caption: '3 planas → Deload', kind: 'alert' },
+    ],
     steps: [
-      'Elige un ejercicio filtrado según tu equipo (o pulsa "Alternar ejercicio compatible" para cambiarlo por otro del mismo patrón).',
-      'Introduce peso (kg) y repeticiones para ver tu e1RM estimado en tiempo real y pulsa "Registrar serie".',
-      'Al guardar la serie, arranca el temporizador de descanso (60/90/120/150 s) con vibración háptica al finalizar.',
-      'Revisa la sección Control de estancamiento y actualiza tus datos en Biometría (IMC, BMR, TDEE y peso diario).',
+      'Alterna ejercicios compatibles con 1 toque.',
+      'Marca «deload» en semanas suaves.',
+      'Guarda tu peso diario para ver tendencia semanal.',
     ],
-    example:
-      'Si haces 80 kg × 6 reps en Press banca durante 3 sesiones normales seguidas sin superar +1% de e1RM (96 kg), el stall check lo marca. Con 2+ ejercicios estancados sugiere una descarga (deload) temprana.',
-    tips: [
-      'Activa "Marcar como descarga (deload)" en semanas suaves para no contaminar el historial del stall check.',
-      'En modo Definición (cut), el stall check se omite automáticamente porque mantener fuerza en déficit ya es un buen resultado.',
-    ],
-    keywords: [
-      'entreno',
-      'entrenamiento',
-      'series',
-      'peso',
-      'reps',
-      'e1rm',
-      'descanso',
-      'haptica',
-      'stall',
-      'estancamiento',
-      'deload',
-      'descarga',
-      'imc',
-      'bmr',
-      'tdee',
-      'calorias',
-    ],
+    example: '80 kg × 6 reps × 3 sesiones sin superar +1% e1RM activa alerta de estancamiento.',
+    tips: ['En Definición (cut) el stall check se omite.', '2+ ejercicios estancados sugieren descarga temprana.'],
+    undoHint: '¿Peso o fecha mal? Abre Calendario → edita, mueve o borra esa serie.',
+    keywords: ['entreno', 'series', 'peso', 'reps', 'e1rm', 'descanso', 'stall', 'estancamiento', 'deload', 'imc', 'bmr', 'tdee', 'calendario'],
     targetTab: 'training',
     targetLabel: 'Ir a Entreno',
   },
   {
     id: 'focus',
     order: 5,
-    title: 'Enfoque / Pomodoro',
+    title: 'Enfoque Pomodoro',
     category: 'enfoque',
     categoryLabel: 'Enfoque',
     avatar: 'scholar_focus',
-    summary:
-      'Bloques profundos de 15, 25, 45 o 60 minutos que fortalecen INT/PER, dan monedas y dañan jefes.',
+    demoType: 'focus',
+    summary: 'Bloques de 15–60 min que suben INT/PER y avanzan tu Boss Gate.',
+    flowNodes: [
+      { step: 1, label: 'Elige bloque', caption: '15 / 25 / 45 / 60 min', kind: 'action' },
+      { step: 2, label: 'Enfoque real', caption: 'Sin distracciones', kind: 'decision' },
+      { step: 3, label: 'Recompensa', caption: 'XP + oro + INT/PER', kind: 'reward' },
+      { step: 4, label: 'Avanza jefe', caption: 'Suma minutos al Gate', kind: 'reward' },
+    ],
     steps: [
-      'Elige la duración del bloque: 15, 25, 45 o 60 minutos.',
-      'Pulsa "Iniciar" y enfócate en una sola tarea (estudiar, trabajar, leer) sin cambiar de pantalla.',
-      'Al llegar a 00:00 (o pulsar "Registrar sesión completada"), recibirás XP, monedas y +1 INT/+1 PER (bloques ≥25 min).',
-      'Si tienes un Boss Gate activo, los minutos enfocados se suman automáticamente a la tarea de Pomodoro del jefe.',
+      'Bloques ≥25 min dan +1 INT y +1 PER.',
+      'Registra sesiones automáticas al llegar a 00:00.',
+      'Rol Estudiante cambia el cardio diario por estudio.',
     ],
-    example:
-      'Una sesión de 25 min otorga +30 XP estimados, +10 monedas, +1 INT, +1 PER y descuenta 25 min de la meta de concentración del jefe activo.',
-    tips: [
-      'Usa el rol "Estudiante" en Ajustes si prefieres que la 4.ª misión diaria sea estudio profundo en lugar de cardio.',
-      'No registres sesiones que no hiciste: el valor real del sistema está en medir tu concentración verdadera.',
-    ],
-    keywords: [
-      'enfoque',
-      'focus',
-      'pomodoro',
-      'temporizador',
-      'estudio',
-      'concentracion',
-      'int',
-      'per',
-      'minutos',
-    ],
+    example: '25 min de enfoque = +30 XP, +10 monedas y -25 min a la meta del jefe.',
+    tips: ['Usa 15 min para vencer la pereza inicial.', 'Historial visible también en el Calendario.'],
+    undoHint: 'Edita la duración, mueve el día o elimina una sesión errónea en Calendario.',
+    keywords: ['enfoque', 'focus', 'pomodoro', 'temporizador', 'estudio', 'int', 'per', 'minutos'],
     targetTab: 'focus',
     targetLabel: 'Ir a Enfoque',
   },
   {
     id: 'shop-gates',
     order: 6,
-    title: 'Tienda, Inventario y Boss Gates',
+    title: 'Tienda y Boss Gates',
     category: 'economia',
     categoryLabel: 'Economía',
     avatar: 'merchant_boss',
-    summary:
-      'Convierte tus monedas en equipo con buffs pasivos reales y vence guardianes para ascender E → S.',
+    demoType: 'shop_gates',
+    summary: 'Compra equipo con buffs reales y vence guardianes para ascender E → S.',
+    flowNodes: [
+      { step: 1, label: 'Compra equipo', caption: 'Usa monedas y rango', kind: 'action' },
+      { step: 2, label: 'Activa buffs', caption: '+XP, +%Oro, Escudo', kind: 'reward' },
+      { step: 3, label: 'Desafía Gate', caption: 'Cumple nivel y stats', kind: 'decision' },
+      { step: 4, label: 'Ascenso E → S', caption: 'Título + +all stats', kind: 'reward' },
+    ],
     steps: [
-      'En "Tienda e Inventario", compra equipo acorde a tu rango y saldo de monedas, o consumibles para restaurar HP/MP.',
-      'Equipa un arma, una armadura y un accesorio a la vez; verás tus modificadores activos arriba (+XP, +% XP, +% Oro, Escudo de racha).',
-      'En "Boss Gates", revisa los requisitos de nivel y atributos de cada guardián en orden: E → D → C → B → A → S.',
-      'Cuando se habilite "Desafiar Jefe", completa sus tareas reales (series, Pomodoro y misiones) y pulsa "Reclamar victoria y ascender".',
+      'Solo 1 arma, 1 armadura y 1 accesorio equipados.',
+      'Pociones restauran HP/MP al instante.',
+      'Jefes se desbloquean en orden: E → D → C → B → A → S.',
     ],
-    example:
-      'La Daga del Cazador (+5 XP planos) y la Coraza de Cuero (+10% Oro) hacen que una misión de 40 XP y 25 monedas te dé 45 XP y 28 monedas mientras estén equipadas.',
-    tips: [
-      'Buffs pasivos: flatXp (XP fija extra), xpPercent (+% XP), goldPercent (+% monedas), streakShield (perdona 1 día perdido/semana) y statCap (eleva el techo de un atributo).',
-      'Si un botón dice "Requisitos pendientes", aún te falta nivel, stats o derrotar al jefe anterior.',
-    ],
-    keywords: [
-      'tienda',
-      'inventario',
-      'buffs',
-      'flatxp',
-      'xppercent',
-      'goldpercent',
-      'streakshield',
-      'statcap',
-      'consumibles',
-      'boss',
-      'gate',
-      'jefe',
-      'rango',
-      'ascenso',
-    ],
+    example: 'Daga (+5 XP) + Espada (+12% XP) multiplican cada misión que completas.',
+    tips: ['Los botones bloqueados dicen qué falta.', 'Boss Gate no consume tu límite diario de XP.'],
+    undoHint: 'Puedes equipar o quitar cualquier ítem en cualquier momento desde Inventario.',
+    keywords: ['tienda', 'inventario', 'buffs', 'flatxp', 'xppercent', 'goldpercent', 'streakshield', 'statcap', 'boss', 'gate', 'jefe', 'rango'],
     targetTab: 'shop',
     targetLabel: 'Ir a Tienda y Gates',
   },
   {
     id: 'settings-updates',
     order: 7,
-    title: 'Ajustes, Respaldos y Actualizaciones',
+    title: 'Ajustes, Respaldos y APK',
     category: 'sistema',
     categoryLabel: 'Sistema',
     avatar: 'core_settings',
-    summary:
-      'Personaliza equipo y penalizaciones, protege tu progreso con JSON y actualiza el APK desde GitHub Releases.',
+    demoType: 'backup',
+    summary: 'Configura equipo, valida respaldos JSON y actualiza desde GitHub Releases.',
+    flowNodes: [
+      { step: 1, label: 'Configura rol', caption: 'Equipo y penalizaciones', kind: 'action' },
+      { step: 2, label: 'Exporta JSON', caption: 'Copia al portapapeles', kind: 'reward' },
+      { step: 3, label: 'Valida formato', caption: 'Rechaza JSON roto', kind: 'decision' },
+      { step: 4, label: 'Actualiza APK', caption: 'Instala encima', kind: 'action' },
+    ],
     steps: [
-      'Configura tu nombre, rol diario (General / Estudiante) y equipo disponible para adaptar misiones y catálogo de ejercicios.',
-      'Activa o desactiva las penalizaciones por días perdidos y la vibración háptica según tu preferencia.',
-      'Antes de cambios grandes o reinstalar la app, pulsa "Exportar y copiar" para guardar tu respaldo JSON en un lugar seguro.',
-      'Pulsa "Buscar actualizaciones" para consultar GitHub Releases; si hay nueva versión, toca "Descargar APK" e instálalo encima.',
+      'Exporta JSON antes de cambiar de teléfono.',
+      '«Buscar actualizaciones» revisa GitHub Releases.',
+      'Instalar la nueva APK conserva tus datos.',
     ],
-    example:
-      'Para cambiar de teléfono: exporta el JSON en el equipo antiguo, envíatelo por mensaje privado, pégalo en el equipo nuevo y pulsa "Importar JSON". Todo tu nivel, series e inventario volverán intactos.',
-    tips: [
-      'El importador valida la versión y el formato del JSON; si está incompleto o corrupto, rechaza la importación sin borrar tus datos actuales.',
-      'Al instalar una build nueva con el mismo paquete (com.manti1206.thesystem), Android conserva tus datos locales; aun así, tener un respaldo JSON es la mejor práctica.',
-    ],
-    keywords: [
-      'ajustes',
-      'respaldo',
-      'backup',
-      'json',
-      'exportar',
-      'importar',
-      'actualizaciones',
-      'apk',
-      'github',
-      'releases',
-      'equipo',
-      'reiniciar',
-    ],
+    example: 'Si pegas un JSON truncado, el validador lo rechaza sin borrar tu progreso.',
+    tips: ['Guarda tu respaldo fuera del teléfono.', 'Reinicio pide confirmación en 2 pasos.'],
+    undoHint: 'Si importas un respaldo equivocado, vuelve a importar tu copia JSON anterior.',
+    keywords: ['ajustes', 'respaldo', 'backup', 'json', 'exportar', 'importar', 'actualizaciones', 'apk', 'github', 'releases', 'reiniciar'],
     targetTab: 'settings',
     targetLabel: 'Ir a Ajustes',
+  },
+] as const;
+
+export const MANUAL_QA: readonly ManualQaItem[] = [
+  {
+    id: 'qa-rank-locked',
+    question: '¿Por qué subí de nivel pero sigo en Rango E?',
+    category: 'economia',
+    shortAnswer: 'Debes derrotar al Boss Gate de tu rango actual para ascender.',
+    why: 'En The System el nivel solo te habilita para retar al guardián; no salta rangos automáticamente.',
+    solutionSteps: [
+      'Abre Tienda → pestaña Boss Gates.',
+      'Cumple los requisitos de nivel y atributos.',
+      'Pulsa «Desafiar Jefe», completa sus tareas y reclama victoria.',
+    ],
+    targetTab: 'shop',
+    targetLabel: 'Abrir Boss Gates',
+    keywords: ['rango', 'bloqueado', 'jefe', 'boss', 'ascender', 'nivel'],
+  },
+  {
+    id: 'qa-undo-calendar',
+    question: '¿Cómo corrijo una misión, serie o día equivocado?',
+    category: 'progreso',
+    shortAnswer: 'Usa «Deshacer» en Misiones o abre el Calendario para mover/editar cualquier día.',
+    why: 'Registrar por error infla tus estadísticas o afecta el cálculo de stall check y tendencia de peso.',
+    solutionSteps: [
+      'Para misiones de hoy: toca el botón verde «Deshacer».',
+      'Para fechas anteriores: toca el ícono de Calendario arriba.',
+      'Selecciona el día y pulsa Editar, Mover o Borrar.',
+    ],
+    targetTab: 'missions',
+    targetLabel: 'Ir a Misiones',
+    keywords: ['deshacer', 'error', 'corregir', 'mover', 'calendario', 'fecha', 'borrar'],
+  },
+  {
+    id: 'qa-stall-cut',
+    question: '¿Por qué no aparece el Stall Check cuando estoy en Definición?',
+    category: 'entrenamiento',
+    shortAnswer: 'Se desactiva automáticamente en modo cut y en semanas deload.',
+    why: 'Durante un déficit calórico o descarga, mantener la misma fuerza ya es progreso y no un estancamiento real.',
+    solutionSteps: [
+      'Revisa tu objetivo en Entreno → Biometría.',
+      'Si estás en volumen/fuerza, asegúrate de no marcar «deload».',
+      'Necesitas al menos 3 sesiones normales en el mismo rango de reps.',
+    ],
+    targetTab: 'training',
+    targetLabel: 'Ir a Entreno',
+    keywords: ['stall', 'estancamiento', 'cut', 'definicion', 'deload', 'descarga'],
+  },
+  {
+    id: 'qa-daily-cap',
+    question: '¿Por qué ya no subo más XP hoy después de varias tareas?',
+    category: 'progreso',
+    shortAnswer: 'Alcanzaste el límite saludable de 260 XP diarios (DAILY_XP_CAP).',
+    why: 'Mantiene un ritmo constante de largo plazo y evita sobreentrenar o forzar niveles en un solo día.',
+    solutionSteps: [
+      'Puedes seguir registrando series y hábitos (guardan historial).',
+      'Las monedas y el progreso del jefe siguen sumando.',
+      'El tope vuelve a 0 al iniciar el día siguiente.',
+    ],
+    targetTab: 'missions',
+    targetLabel: 'Ver límite en Misiones',
+    keywords: ['xp', 'limite', 'tope', '260', 'daily_xp_cap'],
+  },
+  {
+    id: 'qa-penalty-shield',
+    question: '¿Cómo funciona la penalización y el Escudo de Racha?',
+    category: 'progreso',
+    shortAnswer: 'Es opcional; perdona domingos y el Escudo te protege 1 día perdido por semana.',
+    why: 'Refuerza la constancia sin castigar descansos reales ni imprevistos puntuales.',
+    solutionSteps: [
+      'Actívala o apágala en Ajustes → Penalizaciones.',
+      'El Manto del Monarca otorga Escudo de Racha semanal.',
+      'Si se activa la Zona de Penalización, completa 3 tareas de recuperación.',
+    ],
+    targetTab: 'settings',
+    targetLabel: 'Configurar en Ajustes',
+    keywords: ['penalizacion', 'escudo', 'racha', 'domingo', 'manto'],
+  },
+  {
+    id: 'qa-update-apk',
+    question: '¿Perderé mis datos al instalar una nueva APK?',
+    category: 'sistema',
+    shortAnswer: 'No, si instalas encima; aun así conviene copiar un respaldo JSON antes.',
+    why: 'Todas las builds usan el mismo paquete (com.manti1206.thesystem), por lo que Android conserva tus datos locales.',
+    solutionSteps: [
+      'Ve a Ajustes → «Exportar y copiar» respaldo JSON.',
+      'Pulsa «Buscar actualizaciones» → «Descargar APK».',
+      'Instala la nueva APK sobre la existente sin desinstalar.',
+    ],
+    targetTab: 'settings',
+    targetLabel: 'Ir a Respaldos y APK',
+    keywords: ['apk', 'actualizar', 'respaldo', 'json', 'datos', 'github'],
   },
 ] as const;
 
 export const MANUAL_GLOSSARY: readonly GlossaryEntry[] = [
   {
     term: 'e1RM',
-    meaning:
-      'Repetición máxima estimada (fórmula de Epley: peso × (1 + reps/30)). Permite comparar fuerza aunque cambies el número de repeticiones.',
+    meaning: '1RM estimado (Epley: peso × (1 + reps/30)). Compara fuerza entre rangos de reps.',
     keywords: ['fuerza', 'epley', '1rm', 'entreno'],
   },
   {
     term: 'TDEE',
-    meaning:
-      'Gasto energético diario total. Calorías aproximadas que quemas al día sumando metabolismo basal y actividad.',
+    meaning: 'Gasto energético diario total (BMR × factor de actividad).',
     keywords: ['calorias', 'biometria', 'energia', 'dieta'],
   },
   {
     term: 'BMR',
-    meaning:
-      'Tasa metabólica basal (fórmula Mifflin-St Jeor). Energía mínima que tu cuerpo necesita en reposo absoluto.',
+    meaning: 'Tasa metabólica basal (Mifflin-St Jeor): energía mínima en reposo.',
     keywords: ['basal', 'calorias', 'metabolismo', 'biometria'],
   },
   {
     term: 'IMC',
-    meaning:
-      'Índice de masa corporal (peso en kg dividido entre altura en metros al cuadrado). Referencia orientativa inicial.',
+    meaning: 'Índice de masa corporal (kg / m²). Referencia orientativa inicial.',
     keywords: ['peso', 'altura', 'biometria', 'salud'],
   },
   {
     term: 'XP',
-    meaning:
-      'Puntos de experiencia ganados por misiones, series, enfoque y jefes. Llenar la barra sube tu nivel y da +3 puntos libres.',
+    meaning: 'Experiencia para subir de nivel (+3 puntos libres por nivel).',
     keywords: ['experiencia', 'nivel', 'progreso'],
   },
   {
     term: 'DAILY_XP_CAP',
-    meaning:
-      'Límite diario de 260 XP para evitar sobreentrenamiento o inflar niveles en un solo día.',
+    meaning: 'Tope de 260 XP diarios para progreso real y sostenible.',
     keywords: ['limite', 'tope', '260', 'misiones'],
   },
   {
     term: 'STR',
-    meaning: 'Fuerza (Strength). Representa capacidad de carga, empuje y tracción.',
+    meaning: 'Fuerza: carga, empuje y tracción.',
     keywords: ['atributo', 'fuerza', 'stat'],
   },
   {
     term: 'VIT',
-    meaning: 'Vitalidad (Vitality). Eleva tu HP máximo y refleja resistencia física.',
+    meaning: 'Vitalidad: aumenta HP máximo y resistencia.',
     keywords: ['atributo', 'hp', 'salud', 'stat'],
   },
   {
     term: 'AGI',
-    meaning: 'Agilidad (Agility). Asociada a cardio, movilidad y velocidad.',
+    meaning: 'Agilidad: cardio, movilidad y ritmo.',
     keywords: ['atributo', 'cardio', 'movilidad', 'stat'],
   },
   {
     term: 'INT',
-    meaning: 'Inteligencia (Intelligence). Eleva tu MP máximo y premia estudio y aprendizaje.',
+    meaning: 'Inteligencia: aumenta MP máximo y estudio.',
     keywords: ['atributo', 'mp', 'estudio', 'stat'],
   },
   {
     term: 'PER',
-    meaning: 'Percepción (Perception). Refleja constancia, disciplina y concentración Pomodoro.',
+    meaning: 'Percepción: disciplina y concentración Pomodoro.',
     keywords: ['atributo', 'enfoque', 'pomodoro', 'stat'],
   },
   {
     term: 'Boss Gate',
-    meaning:
-      'Guardián que bloquea el salto al siguiente rango (E → S) hasta cumplir nivel, stats y tareas reales.',
+    meaning: 'Guardián obligatorio para ascender de rango (E → S).',
     keywords: ['jefe', 'rango', 'ascenso', 'portal'],
   },
   {
     term: 'Deload',
-    meaning:
-      'Semana o sesión de descarga planificada con menor carga/volumen para disipar fatiga y volver a progresar.',
+    meaning: 'Semana/sesión de descarga con menor fatiga para romper estancamientos.',
     keywords: ['descarga', 'stall', 'recuperacion', 'entreno'],
   },
 ] as const;
@@ -442,9 +495,41 @@ export function filterManualSections(
         section.summary,
         section.categoryLabel,
         section.example,
+        section.undoHint,
+        ...section.flowNodes.flatMap((n) => [n.label, n.caption]),
         ...section.steps,
         ...section.tips,
         ...section.keywords,
+      ].join(' '),
+    );
+
+    return haystack.includes(normalizedQuery);
+  });
+}
+
+export function filterManualQa(
+  items: readonly ManualQaItem[],
+  query: string,
+  category: 'all' | ManualCategory,
+): ManualQaItem[] {
+  const normalizedQuery = normalizeSearchText(query);
+
+  return items.filter((item) => {
+    if (category !== 'all' && item.category !== category) {
+      return false;
+    }
+
+    if (normalizedQuery.length === 0) {
+      return true;
+    }
+
+    const haystack = normalizeSearchText(
+      [
+        item.question,
+        item.shortAnswer,
+        item.why,
+        ...item.solutionSteps,
+        ...item.keywords,
       ].join(' '),
     );
 

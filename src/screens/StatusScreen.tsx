@@ -14,6 +14,7 @@ import { theme } from '../theme';
 interface StatusScreenProps {
   state: SystemState;
   onAllocateStat: (stat: StatKey) => { ok: boolean; message: string };
+  onOpenCalendar: () => void;
 }
 
 const STAT_META: ReadonlyArray<{
@@ -29,7 +30,11 @@ const STAT_META: ReadonlyArray<{
   { key: 'PER', label: 'Percepción (PER)', desc: 'Enfoque y disciplina', icon: 'eye-outline' },
 ];
 
-export function StatusScreen({ state, onAllocateStat }: StatusScreenProps) {
+export function StatusScreen({
+  state,
+  onAllocateStat,
+  onOpenCalendar,
+}: StatusScreenProps) {
   const { player } = state;
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -206,7 +211,15 @@ export function StatusScreen({ state, onAllocateStat }: StatusScreenProps) {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>RESUMEN DE HOY</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>RESUMEN DE HOY</Text>
+          <Pressable
+            style={styles.pointsBadge}
+            onPress={onOpenCalendar}
+          >
+            <Text style={styles.pointsText}>Calendario ›</Text>
+          </Pressable>
+        </View>
         <View style={styles.summaryRow}>
           <Text style={styles.summaryLabel}>Misiones diarias</Text>
           <Text style={styles.summaryValue}>

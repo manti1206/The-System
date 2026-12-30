@@ -11,6 +11,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { triggerLightHaptic, useAppUpdater, useSystemState } from './src/hooks';
 import {
+  CalendarScreen,
   FocusScreen,
   ManualScreen,
   MissionsScreen,
@@ -40,9 +41,12 @@ const TABS: ReadonlyArray<{
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('status');
-  const [manualOpen, setManualOpen] = useState(false);
+  const [overlay, setOverlay] = useState<'none' | 'manual' | 'calendar'>('none');
   const system = useSystemState();
   const updater = useAppUpdater();
+
+  const manualOpen = overlay === 'manual';
+  const calendarOpen = overlay === 'calendar';
 
   const showUpdateModal =
     updater.result?.status === 'update-available' && !updater.dismissed;
@@ -50,18 +54,23 @@ export default function App() {
   const rankColor = theme.colors.ranks[system.state.player.rank];
 
   const handleSelectTab = (tab: TabKey) => {
-    setManualOpen(false);
+    setOverlay('none');
     setActiveTab(tab);
     void triggerLightHaptic(system.state.settings.hapticsEnabled);
   };
 
   const handleNavigateFromManual = (tab: ManualTargetTab) => {
     setActiveTab(tab);
-    setManualOpen(false);
+    setOverlay('none');
   };
 
   const handleToggleManual = () => {
-    setManualOpen((prev) => !prev);
+    setOverlay((prev) => (prev === 'manual' ? 'none' : 'manual'));
+    void triggerLightHaptic(system.state.settings.hapticsEnabled);
+  };
+
+  const handleToggleCalendar = () => {
+    setOverlay((prev) => (prev === 'calendar' ? 'none' : 'calendar'));
     void triggerLightHaptic(system.state.settings.hapticsEnabled);
   };
 
@@ -86,6 +95,21 @@ export default function App() {
             <Pressable
               style={[
                 styles.helpBtn,
+                calendarOpen && styles.helpBtnActive,
+              ]}
+              onPress={handleToggleCalendar}
+              accessibilityLabel="Abrir Calendario del Sistema"
+              hitSlop={6}
+            >
+              <Ionicons
+                name={calendarOpen ? 'calendar' : 'calendar-outline'}
+                size={19}
+                color={calendarOpen ? theme.colors.bg : theme.colors.primary}
+              />
+            </Pressable>
+            <Pressable
+              style={[
+                styles.helpBtn,
                 manualOpen && styles.helpBtnActive,
               ]}
               onPress={handleToggleManual}
@@ -94,7 +118,7 @@ export default function App() {
             >
               <Ionicons
                 name={manualOpen ? 'help-circle' : 'help-circle-outline'}
-                size={22}
+                size={21}
                 color={manualOpen ? theme.colors.bg : theme.colors.primary}
               />
             </Pressable>
@@ -112,18 +136,31 @@ export default function App() {
             <ManualScreen
               hapticsEnabled={system.state.settings.hapticsEnabled}
               onNavigateToTab={handleNavigateFromManual}
-              onClose={() => setManualOpen(false)}
+              onClose={() => setOverlay('none')}
             />
           ) : null}
 
-          {!manualOpen && activeTab === 'status' ? (
+          {calendarOpen ? (
+            <CalendarScreen
+              state={system.state}
+              onClose={() => setOverlay('none')}
+              onMoveEntry={system.moveCalendarEntry}
+              onEditWorkoutSet={system.editCalendarWorkoutSet}
+              onEditWeight={system.editCalendarWeight}
+              onEditFocus={system.editCalendarFocus}
+              onDeleteEntry={system.deleteCalendarEntry}
+            />
+          ) : null}
+
+          {overlay === 'none' && activeTab === 'status' ? (
             <StatusScreen
               state={system.state}
               onAllocateStat={system.allocateStatPoint}
+              onOpenCalendar={() => setOverlay('calendar')}
             />
           ) : null}
 
-          {!manualOpen && activeTab === 'missions' ? (
+          {overlay === 'none' && activeTab === 'missions' ? (
             <MissionsScreen
               state={system.state}
               onCompleteQuest={system.completeQuest}
@@ -134,23 +171,24 @@ export default function App() {
             />
           ) : null}
 
-          {!manualOpen && activeTab === 'training' ? (
+          {overlay === 'none' && activeTab === 'training' ? (
             <TrainingScreen
               state={system.state}
               onLogSet={system.logWorkoutSet}
               onUpdateBiometrics={system.updateBiometrics}
               onAddWeightLog={system.addWeightLog}
+              onOpenCalendar={() => setOverlay('calendar')}
             />
           ) : null}
 
-          {!manualOpen && activeTab === 'focus' ? (
+          {overlay === 'none' && activeTab === 'focus' ? (
             <FocusScreen
               state={system.state}
               onCompleteSession={system.completeFocusSession}
             />
           ) : null}
 
-          {!manualOpen && activeTab === 'shop' ? (
+          {overlay === 'none' && activeTab === 'shop' ? (
             <ShopAndGatesScreen
               state={system.state}
               onBuyItem={system.buyShopItem}
@@ -161,7 +199,7 @@ export default function App() {
             />
           ) : null}
 
-          {!manualOpen && activeTab === 'settings' ? (
+          {overlay === 'none' && activeTab === 'settings' ? (
             <SettingsScreen
               state={system.state}
               currentVersion={updater.currentVersion}
@@ -178,14 +216,14 @@ export default function App() {
               onExportBackup={system.exportBackupJson}
               onImportBackup={system.importBackupJson}
               onResetProgress={system.resetProgress}
-              onOpenManual={() => setManualOpen(true)}
+              onOpenManual={() => setOverlay('manual')}
             />
           ) : null}
         </View>
 
         <View style={styles.tabBar}>
           {TABS.map((tab) => {
-            const focused = !manualOpen && activeTab === tab.key;
+            const focused = overlay === 'none' && activeTab === tab.key;
             return (
               <Pressable
                 key={tab.key}

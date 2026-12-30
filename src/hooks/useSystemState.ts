@@ -13,6 +13,10 @@ import {
   createBossFight,
   createCustomHabitQuest,
   createInitialSystemState,
+  deleteCalendarEntry,
+  editFocusSessionEntry,
+  editWeightEntry,
+  editWorkoutSetEntry,
   evaluateBossGates,
   evaluateMissedDayPenalty,
   generateDailyMissions,
@@ -23,6 +27,7 @@ import {
   getShopItemById,
   getTodayIsoDate,
   isBossFightReadyToComplete,
+  moveEntryToDate,
   parseAndValidateSystemBackup,
   purchaseShopItem,
   revertBossFightTask,
@@ -31,6 +36,8 @@ import {
   toggleEquipItem,
   useConsumableItem,
   type BiometricsProfile,
+  type CalendarEntryRef,
+  type EditWorkoutSetInput,
   type EquipmentProfile,
   type PlayerRole,
   type QuestDifficulty,
@@ -1066,6 +1073,75 @@ export function useSystemState() {
     setPersistenceError(null);
   }, []);
 
+  const moveCalendarEntry = useCallback(
+    (entry: CalendarEntryRef, targetDateIso: string): ActionResult => {
+      let result: ActionResult = { ok: false, message: 'No se pudo mover el registro.' };
+      setState((prev) => {
+        const mutation = moveEntryToDate(prev, entry, targetDateIso);
+        result = { ok: mutation.ok, message: mutation.message };
+        return mutation.ok ? mutation.state : prev;
+      });
+      return result;
+    },
+    [],
+  );
+
+  const editCalendarWorkoutSet = useCallback(
+    (params: EditWorkoutSetInput): ActionResult => {
+      let result: ActionResult = { ok: false, message: 'No se pudo editar la serie.' };
+      setState((prev) => {
+        const mutation = editWorkoutSetEntry(prev, params);
+        result = { ok: mutation.ok, message: mutation.message };
+        return mutation.ok ? mutation.state : prev;
+      });
+      return result;
+    },
+    [],
+  );
+
+  const editCalendarWeight = useCallback(
+    (dateIso: string, weightKg: number): ActionResult => {
+      let result: ActionResult = { ok: false, message: 'No se pudo guardar el peso.' };
+      setState((prev) => {
+        const mutation = editWeightEntry(prev, dateIso, weightKg);
+        result = { ok: mutation.ok, message: mutation.message };
+        return mutation.ok ? mutation.state : prev;
+      });
+      return result;
+    },
+    [],
+  );
+
+  const editCalendarFocus = useCallback(
+    (sessionId: string, durationMinutes: number): ActionResult => {
+      let result: ActionResult = { ok: false, message: 'No se pudo editar la sesión.' };
+      setState((prev) => {
+        const mutation = editFocusSessionEntry(prev, sessionId, durationMinutes);
+        result = { ok: mutation.ok, message: mutation.message };
+        return mutation.ok ? mutation.state : prev;
+      });
+      return result;
+    },
+    [],
+  );
+
+  const deleteCalendarEntryAction = useCallback(
+    (entry: CalendarEntryRef): ActionResult => {
+      if (entry.kind === 'mission') {
+        return uncompleteQuest(entry.questId);
+      }
+
+      let result: ActionResult = { ok: false, message: 'No se pudo eliminar el registro.' };
+      setState((prev) => {
+        const mutation = deleteCalendarEntry(prev, entry);
+        result = { ok: mutation.ok, message: mutation.message };
+        return mutation.ok ? mutation.state : prev;
+      });
+      return result;
+    },
+    [uncompleteQuest],
+  );
+
   return {
     state,
     hydrated,
@@ -1092,5 +1168,10 @@ export function useSystemState() {
     exportBackupJson,
     importBackupJson,
     resetProgress,
+    moveCalendarEntry,
+    editCalendarWorkoutSet,
+    editCalendarWeight,
+    editCalendarFocus,
+    deleteCalendarEntry: deleteCalendarEntryAction,
   };
 }

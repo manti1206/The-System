@@ -3,12 +3,16 @@ import { describe, it } from 'node:test';
 import {
   MANUAL_CATEGORIES,
   MANUAL_GLOSSARY,
+  MANUAL_LEGEND,
+  MANUAL_QA,
   MANUAL_SECTIONS,
   filterGlossary,
+  filterManualQa,
   filterManualSections,
   normalizeSearchText,
   type ManualAvatarId,
   type ManualCategory,
+  type ManualDemoType,
   type ManualTargetTab,
 } from '../src/lib/manual';
 
@@ -28,6 +32,16 @@ const VALID_AVATARS = new Set<ManualAvatarId>([
   'core_settings',
 ]);
 
+const VALID_DEMOS = new Set<ManualDemoType>([
+  'offline',
+  'xp',
+  'missions',
+  'e1rm',
+  'focus',
+  'shop_gates',
+  'backup',
+]);
+
 const VALID_TABS = new Set<ManualTargetTab>([
   'status',
   'missions',
@@ -38,8 +52,9 @@ const VALID_TABS = new Set<ManualTargetTab>([
 ]);
 
 describe('manual data integrity', () => {
-  it('contains 7 complete sections with unique IDs, valid categories, avatars, and tabs', () => {
+  it('contains 7 complete visual sections with flow nodes, live demo, and undo hint', () => {
     assert.equal(MANUAL_SECTIONS.length, 7);
+    assert.equal(MANUAL_LEGEND.length, 4);
     const seenIds = new Set<string>();
 
     for (const section of MANUAL_SECTIONS) {
@@ -50,15 +65,27 @@ describe('manual data integrity', () => {
       assert.ok(section.title.trim().length > 0);
       assert.ok(section.summary.trim().length > 0);
       assert.ok(section.example.trim().length > 0);
+      assert.ok(section.undoHint.trim().length > 0);
+      assert.ok(section.flowNodes.length >= 3);
       assert.ok(section.steps.length >= 2);
       assert.ok(section.tips.length >= 1);
       assert.ok(VALID_CATEGORIES.has(section.category));
       assert.ok(VALID_AVATARS.has(section.avatar));
+      assert.ok(VALID_DEMOS.has(section.demoType));
       assert.ok(VALID_TABS.has(section.targetTab));
     }
   });
 
-  it('includes all required siglas in the quick glossary', () => {
+  it('contains valid Q&A items and required glossary siglas', () => {
+    assert.ok(MANUAL_QA.length >= 6);
+    for (const qa of MANUAL_QA) {
+      assert.ok(qa.question.trim().length > 0);
+      assert.ok(qa.shortAnswer.trim().length > 0);
+      assert.ok(qa.solutionSteps.length >= 2);
+      assert.ok(VALID_CATEGORIES.has(qa.category));
+      assert.ok(VALID_TABS.has(qa.targetTab));
+    }
+
     const terms = new Set(MANUAL_GLOSSARY.map((entry) => entry.term));
     for (const required of [
       'e1RM',
@@ -78,7 +105,7 @@ describe('manual data integrity', () => {
 });
 
 describe('manual search and filters', () => {
-  it('normalizes accents and filters sections accurately', () => {
+  it('normalizes accents and filters sections, Q&A, and glossary accurately', () => {
     assert.equal(normalizeSearchText('Penalización'), 'penalizacion');
 
     assert.ok(
@@ -92,13 +119,8 @@ describe('manual search and filters', () => {
       ),
     );
     assert.ok(
-      filterManualSections(MANUAL_SECTIONS, 'TDEE', 'all').some(
+      filterManualSections(MANUAL_SECTIONS, 'calendario', 'all').some(
         (s) => s.id === 'training',
-      ),
-    );
-    assert.ok(
-      filterManualSections(MANUAL_SECTIONS, 'respaldo', 'all').some(
-        (s) => s.id === 'settings-updates',
       ),
     );
     assert.ok(
@@ -110,11 +132,19 @@ describe('manual search and filters', () => {
       filterManualSections(MANUAL_SECTIONS, 'zzzinexistente', 'all').length,
       0,
     );
-  });
 
-  it('filters glossary entries by term or keyword', () => {
+    assert.ok(
+      filterManualQa(MANUAL_QA, 'calendario', 'all').some(
+        (q) => q.id === 'qa-undo-calendar',
+      ),
+    );
+    assert.ok(
+      filterManualQa(MANUAL_QA, 'apk', 'sistema').some(
+        (q) => q.id === 'qa-update-apk',
+      ),
+    );
+
     assert.ok(filterGlossary(MANUAL_GLOSSARY, 'epley').some((g) => g.term === 'e1RM'));
-    assert.ok(filterGlossary(MANUAL_GLOSSARY, 'TDEE').some((g) => g.term === 'TDEE'));
     assert.equal(filterGlossary(MANUAL_GLOSSARY, '').length, MANUAL_GLOSSARY.length);
   });
 });

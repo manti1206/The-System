@@ -34,6 +34,7 @@ interface TrainingScreenProps {
   }) => { ok: boolean; message: string };
   onUpdateBiometrics: (profile: BiometricsProfile) => void;
   onAddWeightLog: (weightKg: number) => { ok: boolean; message: string };
+  onOpenCalendar: () => void;
 }
 
 const REST_PRESETS = [60, 90, 120, 150] as const;
@@ -58,6 +59,7 @@ export function TrainingScreen({
   onLogSet,
   onUpdateBiometrics,
   onAddWeightLog,
+  onOpenCalendar,
 }: TrainingScreenProps) {
   const equipmentExercises = useMemo(
     () => getExercisesForEquipment(state.player.equipmentProfile),
@@ -208,7 +210,9 @@ export function TrainingScreen({
       <View style={styles.card}>
         <View style={styles.rowBetween}>
           <Text style={styles.sectionTitle}>REGISTRO RÁPIDO</Text>
-          <Text style={styles.badgeText}>{todaySets} series hoy</Text>
+          <Pressable onPress={onOpenCalendar}>
+            <Text style={styles.badgeText}>{todaySets} series hoy · Ver calendario ›</Text>
+          </Pressable>
         </View>
 
         <Text style={styles.label}>
