@@ -1,0 +1,961 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  STORAGE_KEY,
+  advanceBossFightTask,
+  applyDailyXpCap,
+  applyGoldModifiers,
+  applyXpGain,
+  applyXpModifiers,
+  calculateDerivedVitals,
+  canChallengeBoss,
+  computeActiveGearModifiers,
+  createBossFight,
+  createCustomHabitQuest,
+  createInitialSystemState,
+  evaluateBossGates,
+  evaluateMissedDayPenalty,
+  generateDailyMissions,
+  getBossDefinitionById,
+  getEffectiveRank,
+  getExerciseById,
+  getIsoWeekKey,
+  getShopItemById,
+  getTodayIsoDate,
+  isBossFightReadyToComplete,
+  parseAndValidateSystemBackup,
+  purchaseShopItem,
+  serializeSystemBackup,
+  toggleEquipItem,
+  useConsumableItem,
+  type BiometricsProfile,
+  type EquipmentProfile,
+  type PlayerRole,
+  type QuestDifficulty,
+  type QuestPriority,
+  type StatKey,
+  type SystemSettings,
+  type SystemState,
+} from '../lib';
+
+export interface ActionResult {
+  ok: boolean;
+  message: string;
+}
+
+export interface AddHabitParams {
+  title: string;
+  description?: string;
+  difficulty: QuestDifficulty;
+  priority: QuestPriority;
+  stat?: StatKey;
+}
+
+export interface LogWorkoutSetParams {
+  exerciseId: string;
+  weightKg: number;
+  reps: number;
+  rir?: number;
+  isDeload?: boolean;
+}
+
+function getLastCompletedDailyDate(state: SystemState): string | null {
+  let latest: string | null = null;
+  for (const q of state.quests) {
+    if (q.isDaily && q.status === 'completed') {
+      const dateStr = q.completedAt?.slice(0, 10) ?? q.createdAt;
+      if (!latest || dateStr > latest) {
+        latest = dateStr;
+      }
+    }
+  }
+  return latest;
+}
+
+function applyDailyRollover(state: SystemState, todayIso: string): SystemState {
+  let next = state;
+
+  if (next.player.xpEarnedDate !== todayIso) {
+    next = {
+      ...next,
+      player: {
+        ...next.player,
+        xpEarnedDate: todayIso,
+        xpEarnedToday: 0,
+      },
+    };
+  }
+
+  if (next.dailyQuestDate === todayIso) {
+    return next;
+  }
+
+  const weekKey = getIsoWeekKey(todayIso);
+  const lastCompleted = getLastCompletedDailyDate(next);
+  const hadDailyCompletedOnPrevDate = next.quests.some(
+    (q) => q.isDaily && q.status === 'completed' && q.createdAt === next.dailyQuestDate,
+  );
+  const referenceDate =
+    hadDailyCompletedOnPrevDate ? next.dailyQuestDate : lastCompleted;
+
+  const mods = computeActiveGearModifiers(next.inventory);
+  const shieldUsedThisWeek = next.streakShieldUsedWeek === weekKey;
+
+  const penaltyEval = evaluateMissedDayPenalty({
+    lastCompletedDate: referenceDate,
+    todayIso,
+    penaltiesEnabled: next.settings.penaltiesEnabled,
+    currentXp: next.player.xp,
+    currentGold: next.player.gold,
+    hasStreakShield: mods.hasStreakShield,
+    streakShieldUsedThisWeek: shieldUsedThisWeek,
+  });
+
+  let updatedPlayer = { ...next.player };
+  let updatedPenalty = next.penalty;
+  let updatedShieldWeek = next.streakShieldUsedWeek;
+
+  if (penaltyEval.usedStreakShield) {
+    updatedShieldWeek = weekKey;
+  } else if (penaltyEval.triggered) {
+    updatedPlayer = {
+      ...updatedPlayer,
+      xp: Math.max(0, updatedPlayer.xp - penaltyEval.xpLost),
+      gold: Math.max(0, updatedPlayer.gold - penaltyEval.goldLost),
+      streak: 0,
+    };
+    updatedPenalty = {
+      active: true,
+      tasksCompleted: 0,
+      tasksRequired: penaltyEval.penaltyTasksRequired,
+      reason: penaltyEval.reason,
+      activatedDate: todayIso,
+    };
+  }
+
+  const customQuests = next.quests.filter((q) => !q.isDaily);
+  const dailyPlan = generateDailyMissions({
+    dateIso: todayIso,
+    level: updatedPlayer.level,
+    equipmentProfile: updatedPlayer.equipmentProfile,
+    role: updatedPlayer.role,
+  });
+
+  return {
+    ...next,
+    updatedAt: new Date().toISOString(),
+    player: updatedPlayer,
+    quests: [...dailyPlan.quests, ...customQuests],
+    dailyQuestDate: todayIso,
+    dailyDayType: dailyPlan.dayType,
+    penalty: updatedPenalty,
+    streakShieldUsedWeek: updatedShieldWeek,
+  };
+}
+
+function awardXpAndGold(
+  state: SystemState,
+  baseXp: number,
+  baseGold: number,
+  todayIso: string,
+  statBoosts?: Partial<Record<StatKey, number>>,
+  bonusStatPoints: number = 0,
+  bypassDailyCap: boolean = false,
+): { state: SystemState; grantedXp: number; grantedGold: number; leveledUp: boolean } {
+  const mods = computeActiveGearModifiers(state.inventory);
+  const boostedXp = applyXpModifiers(baseXp, mods);
+  const boostedGold = applyGoldModifiers(baseGold, mods);
+
+  const earnedToday =
+    state.player.xpEarnedDate === todayIso ? state.player.xpEarnedToday : 0;
+
+  const capResult = bypassDailyCap
+    ? {
+        grantedXp: boostedXp,
+        nextXpEarnedToday: earnedToday,
+        capped: false,
+      }
+    : applyDailyXpCap(boostedXp, earnedToday);
+
+  const xpResult = applyXpGain(
+    {
+      level: state.player.level,
+      xp: state.player.xp,
+      totalXp: state.player.totalXp,
+      statPoints: state.player.statPoints + bonusStatPoints,
+      defeatedBossRanks: state.player.defeatedBossRanks,
+    },
+    capResult.grantedXp,
+  );
+
+  const nextStats = { ...state.player.stats };
+  if (statBoosts) {
+    for (const key of ['STR', 'VIT', 'AGI', 'INT', 'PER'] as const) {
+      const delta = statBoosts[key];
+      if (delta && delta > 0) {
+        nextStats[key] += delta;
+      }
+    }
+  }
+
+  const vitals = calculateDerivedVitals(
+    xpResult.level,
+    nextStats.VIT,
+    nextStats.INT,
+  );
+  const leveledUp = xpResult.levelsGained > 0;
+
+  return {
+    grantedXp: capResult.grantedXp,
+    grantedGold: boostedGold,
+    leveledUp,
+    state: {
+      ...state,
+      updatedAt: new Date().toISOString(),
+      player: {
+        ...state.player,
+        level: xpResult.level,
+        xp: xpResult.xp,
+        totalXp: xpResult.totalXp,
+        gold: state.player.gold + boostedGold,
+        rank: xpResult.rankAfter,
+        stats: nextStats,
+        statPoints: xpResult.statPoints,
+        maxHp: vitals.maxHp,
+        hp: leveledUp ? vitals.maxHp : Math.min(vitals.maxHp, state.player.hp),
+        maxMp: vitals.maxMp,
+        mp: leveledUp ? vitals.maxMp : Math.min(vitals.maxMp, state.player.mp),
+        xpEarnedDate: todayIso,
+        xpEarnedToday: capResult.nextXpEarnedToday,
+      },
+    },
+  };
+}
+
+export function useSystemState() {
+  const [state, setState] = useState<SystemState>(() =>
+    createInitialSystemState(getTodayIsoDate()),
+  );
+  const [hydrated, setHydrated] = useState(false);
+  const [persistenceError, setPersistenceError] = useState<string | null>(null);
+  const skipNextPersistRef = useRef(false);
+
+  // Instant offline-first load from AsyncStorage
+  useEffect(() => {
+    let active = true;
+
+    async function hydrate() {
+      try {
+        const raw = await AsyncStorage.getItem(STORAGE_KEY);
+        if (!active) return;
+
+        if (raw) {
+          const parsed = parseAndValidateSystemBackup(raw);
+          if (parsed.ok) {
+            const rolled = applyDailyRollover(parsed.state, getTodayIsoDate());
+            setState(rolled);
+          } else {
+            setPersistenceError(parsed.error);
+          }
+        }
+      } catch {
+        if (active) {
+          setPersistenceError('No se pudo leer el almacenamiento local.');
+        }
+      } finally {
+        if (active) {
+          skipNextPersistRef.current = true;
+          setHydrated(true);
+        }
+      }
+    }
+
+    void hydrate();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Persist changes in the background after initial hydration
+  useEffect(() => {
+    if (!hydrated) return;
+    if (skipNextPersistRef.current) {
+      skipNextPersistRef.current = false;
+      return;
+    }
+
+    void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => {
+      setPersistenceError('No se pudo guardar el progreso en el dispositivo.');
+    });
+  }, [state, hydrated]);
+
+  const completeQuest = useCallback(
+    (questId: string): ActionResult => {
+      const todayIso = getTodayIsoDate();
+      let result: ActionResult = { ok: false, message: 'Misión no encontrada.' };
+
+      setState((prev) => {
+        const target = prev.quests.find((q) => q.id === questId);
+        if (!target || target.status === 'completed') {
+          result = { ok: false, message: 'Esta misión ya fue completada.' };
+          return prev;
+        }
+
+        const updatedQuests = prev.quests.map((q) =>
+          q.id === questId
+            ? {
+                ...q,
+                status: 'completed' as const,
+                progress: 100,
+                completedAt: new Date().toISOString(),
+              }
+            : q,
+        );
+
+        const dailyCompletedCountBefore = prev.quests.filter(
+          (q) => q.isDaily && q.status === 'completed',
+        ).length;
+        const shouldBumpStreak =
+          Boolean(target.isDaily) && dailyCompletedCountBefore === 0;
+
+        const reward = awardXpAndGold(
+          {
+            ...prev,
+            quests: updatedQuests,
+            questsCleared: prev.questsCleared + 1,
+            activeBossFight: prev.activeBossFight
+              ? advanceBossFightTask(prev.activeBossFight, 'missions', 1)
+              : null,
+          },
+          target.expReward,
+          target.goldReward,
+          todayIso,
+          target.statRewards,
+          target.statPointsReward,
+        );
+
+        const nextStreak = shouldBumpStreak
+          ? reward.state.player.streak + 1
+          : reward.state.player.streak;
+        const nextLongest = Math.max(
+          reward.state.player.longestStreak,
+          nextStreak,
+        );
+
+        result = {
+          ok: true,
+          message: reward.leveledUp
+            ? `¡Subiste de nivel! +${reward.grantedXp} XP · +${reward.grantedGold} monedas`
+            : `Misión completada: +${reward.grantedXp} XP · +${reward.grantedGold} monedas`,
+        };
+
+        return {
+          ...reward.state,
+          player: {
+            ...reward.state.player,
+            streak: nextStreak,
+            longestStreak: nextLongest,
+          },
+        };
+      });
+
+      return result;
+    },
+    [],
+  );
+
+  const addCustomHabit = useCallback((params: AddHabitParams): ActionResult => {
+    const trimmed = params.title.trim();
+    if (!trimmed) {
+      return { ok: false, message: 'Escribe un título para el hábito.' };
+    }
+
+    const todayIso = getTodayIsoDate();
+    const habit = createCustomHabitQuest({
+      id: `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      title: trimmed,
+      description: params.description,
+      difficulty: params.difficulty,
+      priority: params.priority,
+      stat: params.stat,
+      dateIso: todayIso,
+    });
+
+    setState((prev) => ({
+      ...prev,
+      updatedAt: new Date().toISOString(),
+      quests: [habit, ...prev.quests],
+    }));
+
+    return { ok: true, message: 'Hábito añadido.' };
+  }, []);
+
+  const deleteQuest = useCallback((questId: string): void => {
+    setState((prev) => ({
+      ...prev,
+      updatedAt: new Date().toISOString(),
+      quests: prev.quests.filter((q) => q.id !== questId),
+    }));
+  }, []);
+
+  const completePenaltyTask = useCallback((): ActionResult => {
+    let result: ActionResult = { ok: false, message: 'No hay penalización activa.' };
+
+    setState((prev) => {
+      if (!prev.penalty.active) return prev;
+      const completed = prev.penalty.tasksCompleted + 1;
+      const cleared = completed >= prev.penalty.tasksRequired;
+
+      result = {
+        ok: true,
+        message: cleared
+          ? '¡Zona de penalización superada!'
+          : `Tarea registrada (${completed}/${prev.penalty.tasksRequired}).`,
+      };
+
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        penalty: cleared
+          ? {
+              active: false,
+              tasksCompleted: 0,
+              tasksRequired: prev.penalty.tasksRequired,
+              reason: null,
+              activatedDate: null,
+            }
+          : {
+              ...prev.penalty,
+              tasksCompleted: completed,
+            },
+      };
+    });
+
+    return result;
+  }, []);
+
+  const allocateStatPoint = useCallback((stat: StatKey): ActionResult => {
+    let result: ActionResult = {
+      ok: false,
+      message: 'No tienes puntos de atributo disponibles.',
+    };
+
+    setState((prev) => {
+      if (prev.player.statPoints <= 0) return prev;
+      const nextStats = {
+        ...prev.player.stats,
+        [stat]: prev.player.stats[stat] + 1,
+      };
+      const vitals = calculateDerivedVitals(
+        prev.player.level,
+        nextStats.VIT,
+        nextStats.INT,
+      );
+
+      result = { ok: true, message: `+1 ${stat} asignado.` };
+
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        player: {
+          ...prev.player,
+          stats: nextStats,
+          statPoints: prev.player.statPoints - 1,
+          maxHp: vitals.maxHp,
+          hp: stat === 'VIT' ? Math.min(vitals.maxHp, prev.player.hp + 5) : prev.player.hp,
+          maxMp: vitals.maxMp,
+          mp: stat === 'INT' ? Math.min(vitals.maxMp, prev.player.mp + 2) : prev.player.mp,
+        },
+      };
+    });
+
+    return result;
+  }, []);
+
+  const logWorkoutSet = useCallback(
+    (params: LogWorkoutSetParams): ActionResult => {
+      const exercise = getExerciseById(params.exerciseId);
+      if (!exercise) {
+        return { ok: false, message: 'Ejercicio no encontrado.' };
+      }
+
+      if (!Number.isFinite(params.reps) || params.reps <= 0) {
+        return { ok: false, message: 'Ingresa repeticiones válidas.' };
+      }
+
+      const weightKg = Number.isFinite(params.weightKg)
+        ? Math.max(0, params.weightKg)
+        : 0;
+      const todayIso = getTodayIsoDate();
+      let result: ActionResult = { ok: true, message: 'Serie registrada.' };
+
+      setState((prev) => {
+        const isDeload = Boolean(params.isDeload);
+        const existingIndex = prev.workouts.findIndex(
+          (w) => w.date === todayIso && w.isDeload === isDeload && !w.isBossGate,
+        );
+
+        const newSet = {
+          weightKg,
+          reps: Math.floor(params.reps),
+          rir: params.rir,
+          completed: true,
+        };
+
+        const nextWorkouts = prev.workouts.map((w) => ({
+          ...w,
+          exercises: w.exercises.map((e) => ({
+            ...e,
+            sets: [...e.sets],
+          })),
+        }));
+
+        if (existingIndex >= 0) {
+          const session = nextWorkouts[existingIndex];
+          if (session) {
+            const exEntry = session.exercises.find(
+              (e) => e.exerciseId === exercise.id,
+            );
+            if (exEntry) {
+              exEntry.sets.push(newSet);
+            } else {
+              session.exercises.push({
+                exerciseId: exercise.id,
+                name: exercise.name,
+                equipment: prev.player.equipmentProfile,
+                targetRepRange: exercise.defaultRepRange,
+                sets: [newSet],
+                isDeload,
+              });
+            }
+          }
+        } else {
+          nextWorkouts.push({
+            id: `wrk-${todayIso}-${Date.now()}`,
+            date: todayIso,
+            title: isDeload ? 'Sesión de descarga' : 'Entrenamiento diario',
+            isDeload,
+            isBossGate: false,
+            exercises: [
+              {
+                exerciseId: exercise.id,
+                name: exercise.name,
+                equipment: prev.player.equipmentProfile,
+                targetRepRange: exercise.defaultRepRange,
+                sets: [newSet],
+                isDeload,
+              },
+            ],
+          });
+        }
+
+        const reward = awardXpAndGold(
+          {
+            ...prev,
+            workouts: nextWorkouts,
+            activeBossFight: prev.activeBossFight
+              ? advanceBossFightTask(prev.activeBossFight, 'sets', 1)
+              : null,
+          },
+          10,
+          5,
+          todayIso,
+        );
+
+        result = {
+          ok: true,
+          message: `Serie guardada (+${reward.grantedXp} XP · +${reward.grantedGold} monedas).`,
+        };
+
+        return reward.state;
+      });
+
+      return result;
+    },
+    [],
+  );
+
+  const updateBiometrics = useCallback((biometrics: BiometricsProfile): void => {
+    setState((prev) => ({
+      ...prev,
+      updatedAt: new Date().toISOString(),
+      player: {
+        ...prev.player,
+        biometrics,
+      },
+    }));
+  }, []);
+
+  const addWeightLog = useCallback((weightKg: number): ActionResult => {
+    if (!Number.isFinite(weightKg) || weightKg <= 0) {
+      return { ok: false, message: 'Ingresa un peso válido en kg.' };
+    }
+
+    const todayIso = getTodayIsoDate();
+    setState((prev) => {
+      const filtered = prev.weightLog.filter((entry) => entry.date !== todayIso);
+      const nextLog = [...filtered, { date: todayIso, weightKg }].sort((a, b) =>
+        a.date < b.date ? -1 : a.date > b.date ? 1 : 0,
+      );
+
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        weightLog: nextLog,
+        player: {
+          ...prev.player,
+          biometrics: prev.player.biometrics
+            ? { ...prev.player.biometrics, weightKg }
+            : undefined,
+        },
+      };
+    });
+
+    return { ok: true, message: `Peso de hoy guardado (${weightKg} kg).` };
+  }, []);
+
+  const completeFocusSession = useCallback(
+    (durationMinutes: number): ActionResult => {
+      const mins = Math.max(1, Math.round(durationMinutes));
+      const todayIso = getTodayIsoDate();
+      let result: ActionResult = { ok: false, message: 'Sesión inválida.' };
+
+      setState((prev) => {
+        const baseXp = Math.max(10, Math.round(mins * 1.2));
+        const baseGold = Math.max(5, Math.round(mins * 0.4));
+        const statBoosts: Partial<Record<StatKey, number>> =
+          mins >= 25 ? { INT: 1, PER: 1 } : { PER: 1 };
+
+        const reward = awardXpAndGold(
+          {
+            ...prev,
+            focusSessions: [
+              {
+                id: `foc-${Date.now()}`,
+                date: todayIso,
+                durationMinutes: mins,
+                xpEarned: baseXp,
+                goldEarned: baseGold,
+              },
+              ...prev.focusSessions,
+            ].slice(0, 60),
+            totalFocusMinutes: prev.totalFocusMinutes + mins,
+            activeBossFight: prev.activeBossFight
+              ? advanceBossFightTask(prev.activeBossFight, 'focus', mins)
+              : null,
+          },
+          baseXp,
+          baseGold,
+          todayIso,
+          statBoosts,
+        );
+
+        result = {
+          ok: true,
+          message: `Enfoque completado (${mins} min): +${reward.grantedXp} XP · +${reward.grantedGold} monedas.`,
+        };
+
+        return reward.state;
+      });
+
+      return result;
+    },
+    [],
+  );
+
+  const buyShopItem = useCallback((itemId: string): ActionResult => {
+    const item = getShopItemById(itemId);
+    if (!item) return { ok: false, message: 'Artículo no encontrado.' };
+
+    let result: ActionResult = { ok: false, message: 'No se pudo comprar.' };
+
+    setState((prev) => {
+      const purchase = purchaseShopItem(
+        item,
+        prev.player.gold,
+        prev.player.rank,
+        prev.inventory,
+      );
+
+      if (!purchase.ok) {
+        result = { ok: false, message: purchase.error ?? 'Compra rechazada.' };
+        return prev;
+      }
+
+      result = { ok: true, message: `Compraste ${item.name}.` };
+
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        player: {
+          ...prev.player,
+          gold: purchase.goldAfter,
+        },
+        inventory: purchase.inventory,
+      };
+    });
+
+    return result;
+  }, []);
+
+  const toggleEquip = useCallback((itemId: string): void => {
+    setState((prev) => ({
+      ...prev,
+      updatedAt: new Date().toISOString(),
+      inventory: toggleEquipItem(prev.inventory, itemId),
+    }));
+  }, []);
+
+  const useConsumable = useCallback((itemId: string): ActionResult => {
+    let result: ActionResult = { ok: false, message: 'No se pudo usar el consumible.' };
+
+    setState((prev) => {
+      const used = useConsumableItem(prev.inventory, itemId, {
+        hp: prev.player.hp,
+        maxHp: prev.player.maxHp,
+        mp: prev.player.mp,
+        maxMp: prev.player.maxMp,
+      });
+
+      if (!used.ok) {
+        result = { ok: false, message: used.error ?? 'Consumible no disponible.' };
+        return prev;
+      }
+
+      result = { ok: true, message: 'Consumible usado. Vitales restaurados.' };
+
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        player: {
+          ...prev.player,
+          hp: used.hp,
+          mp: used.mp,
+        },
+        inventory: used.inventory,
+      };
+    });
+
+    return result;
+  }, []);
+
+  const startBossFight = useCallback((bossId: string): ActionResult => {
+    let result: ActionResult = { ok: false, message: 'No puedes desafiar a este jefe aún.' };
+
+    setState((prev) => {
+      const gates = evaluateBossGates(prev.player, prev.activeBossFight);
+      const gate = gates.find((g) => g.id === bossId);
+      if (!gate) {
+        result = { ok: false, message: 'Jefe no encontrado.' };
+        return prev;
+      }
+
+      if (!canChallengeBoss(gate, prev.player)) {
+        result = { ok: false, message: 'Aún no cumples todos los requisitos de este jefe.' };
+        return prev;
+      }
+
+      const fight = createBossFight(bossId, new Date().toISOString());
+      if (!fight) return prev;
+
+      result = { ok: true, message: `¡Combate iniciado contra ${gate.name}!` };
+
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        activeBossFight: fight,
+      };
+    });
+
+    return result;
+  }, []);
+
+  const claimBossVictory = useCallback((): ActionResult => {
+    let result: ActionResult = { ok: false, message: 'No hay combate listo para finalizar.' };
+
+    setState((prev) => {
+      if (!prev.activeBossFight || !isBossFightReadyToComplete(prev.activeBossFight)) {
+        return prev;
+      }
+
+      const def = getBossDefinitionById(prev.activeBossFight.bossId);
+      if (!def) return prev;
+
+      const todayIso = getTodayIsoDate();
+      const nextDefeated = prev.player.defeatedBossRanks.includes(def.rank)
+        ? prev.player.defeatedBossRanks
+        : [...prev.player.defeatedBossRanks, def.rank];
+
+      const unlockedTitles = prev.player.unlockedTitles.includes(def.rewardTitle)
+        ? prev.player.unlockedTitles
+        : [...prev.player.unlockedTitles, def.rewardTitle];
+
+      const reward = awardXpAndGold(
+        {
+          ...prev,
+          activeBossFight: null,
+          player: {
+            ...prev.player,
+            defeatedBossRanks: nextDefeated,
+            activeTitle: def.rewardTitle,
+            unlockedTitles,
+            rank: getEffectiveRank(prev.player.level, nextDefeated),
+          },
+        },
+        def.rewardXp,
+        def.rewardGold,
+        todayIso,
+        {
+          STR: def.rewardStatAll,
+          VIT: def.rewardStatAll,
+          AGI: def.rewardStatAll,
+          INT: def.rewardStatAll,
+          PER: def.rewardStatAll,
+        },
+        0,
+        true,
+      );
+
+      result = {
+        ok: true,
+        message: `¡${def.name} derrotado! Rango actual: ${reward.state.player.rank}. Título: ${def.rewardTitle}.`,
+      };
+
+      return reward.state;
+    });
+
+    return result;
+  }, []);
+
+  const updateSettings = useCallback((partial: Partial<SystemSettings>): void => {
+    setState((prev) => ({
+      ...prev,
+      updatedAt: new Date().toISOString(),
+      settings: {
+        ...prev.settings,
+        ...partial,
+      },
+    }));
+  }, []);
+
+  const setEquipmentProfile = useCallback((equipmentProfile: EquipmentProfile): void => {
+    setState((prev) => {
+      const todayIso = getTodayIsoDate();
+      const customQuests = prev.quests.filter((q) => !q.isDaily);
+      const completedDailyIds = new Set(
+        prev.quests
+          .filter((q) => q.isDaily && q.status === 'completed')
+          .map((q) => q.id),
+      );
+      const plan = generateDailyMissions({
+        dateIso: todayIso,
+        level: prev.player.level,
+        equipmentProfile,
+        role: prev.player.role,
+      });
+
+      const mergedDaily = plan.quests.map((q) =>
+        completedDailyIds.has(q.id)
+          ? { ...q, status: 'completed' as const, progress: 100 }
+          : q,
+      );
+
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        player: {
+          ...prev.player,
+          equipmentProfile,
+        },
+        quests: [...mergedDaily, ...customQuests],
+        dailyDayType: plan.dayType,
+      };
+    });
+  }, []);
+
+  const setPlayerRole = useCallback((role: PlayerRole): void => {
+    setState((prev) => {
+      const todayIso = getTodayIsoDate();
+      const customQuests = prev.quests.filter((q) => !q.isDaily);
+      const plan = generateDailyMissions({
+        dateIso: todayIso,
+        level: prev.player.level,
+        equipmentProfile: prev.player.equipmentProfile,
+        role,
+      });
+
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        player: {
+          ...prev.player,
+          role,
+        },
+        quests: [...plan.quests, ...customQuests],
+        dailyDayType: plan.dayType,
+      };
+    });
+  }, []);
+
+  const setPlayerName = useCallback((name: string): void => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setState((prev) => ({
+      ...prev,
+      updatedAt: new Date().toISOString(),
+      player: {
+        ...prev.player,
+        name: trimmed.slice(0, 28),
+      },
+    }));
+  }, []);
+
+  const exportBackupJson = useCallback((): string => {
+    return serializeSystemBackup(state);
+  }, [state]);
+
+  const importBackupJson = useCallback((rawJson: string): ActionResult => {
+    const parsed = parseAndValidateSystemBackup(rawJson);
+    if (!parsed.ok) {
+      return { ok: false, message: parsed.error };
+    }
+
+    setState(applyDailyRollover(parsed.state, getTodayIsoDate()));
+    setPersistenceError(null);
+    return { ok: true, message: 'Respaldo importado correctamente.' };
+  }, []);
+
+  const resetProgress = useCallback((): void => {
+    const fresh = createInitialSystemState(getTodayIsoDate());
+    setState(fresh);
+    setPersistenceError(null);
+  }, []);
+
+  return {
+    state,
+    hydrated,
+    persistenceError,
+    completeQuest,
+    addCustomHabit,
+    deleteQuest,
+    completePenaltyTask,
+    allocateStatPoint,
+    logWorkoutSet,
+    updateBiometrics,
+    addWeightLog,
+    completeFocusSession,
+    buyShopItem,
+    toggleEquip,
+    useConsumable,
+    startBossFight,
+    claimBossVictory,
+    updateSettings,
+    setEquipmentProfile,
+    setPlayerRole,
+    setPlayerName,
+    exportBackupJson,
+    importBackupJson,
+    resetProgress,
+  };
+}

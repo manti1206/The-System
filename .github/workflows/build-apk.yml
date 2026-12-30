@@ -1,0 +1,77 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Bump Android versionCode with GITHUB_RUN_NUMBER
+        run: |
+          node -e '
+            const fs = require("fs");
+            const appJson = JSON.parse(fs.readFileSync("app.json", "utf8"));
+            const runNumber = Number.parseInt(process.env.GITHUB_RUN_NUMBER || "1", 10);
+            const versionCode = Number.isInteger(runNumber) && runNumber > 0 ? runNumber : 1;
+            appJson.expo.android.versionCode = versionCode;
+            fs.writeFileSync("app.json", JSON.stringify(appJson, null, 2) + "\n");
+            fs.appendFileSync(process.env.GITHUB_ENV, "APP_VERSION=" + appJson.expo.version + "\n");
+          '
+
+      - name: Expo Prebuild (Android)
+        run: npx expo prebuild --platform android --clean --non-interactive
+
+      - name: Build release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Rename APK artifact
+        run: |
+          APK_NAME="The-System-v${APP_VERSION}-b${GITHUB_RUN_NUMBER}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "${APK_NAME}"
+          echo "APK_NAME=${APK_NAME}" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.APP_VERSION }}-b${{ github.run_number }}
+          name: The System v${{ env.APP_VERSION }} (Build ${{ github.run_number }})
+          generate_release_notes: true
+          files: ${{ env.APK_NAME }}
