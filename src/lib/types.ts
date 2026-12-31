@@ -206,6 +206,9 @@ export interface SystemSettings {
   hapticsEnabled: boolean;
   themeId: ThemeId;
   trainingDays?: WeekdayIndex[];
+  dailyReminderEnabled?: boolean;
+  dailyReminderHour?: number;
+  dailyReminderMinute?: number;
 }
 
 export interface PenaltyState {

@@ -92,4 +92,23 @@ describe('storage backup serialization and validation', () => {
       assert.equal(inferred.state.player.onboardingCompleted, true);
     }
   });
+
+  it('persists and clamps daily reminder settings on backup round-trip', () => {
+    const fresh = createInitialSystemState('2026-12-31');
+    assert.equal(fresh.settings.dailyReminderEnabled, false);
+    assert.equal(fresh.settings.dailyReminderHour, 20);
+    assert.equal(fresh.settings.dailyReminderMinute, 0);
+
+    fresh.settings.dailyReminderEnabled = true;
+    fresh.settings.dailyReminderHour = 25;
+    fresh.settings.dailyReminderMinute = -5;
+
+    const parsed = parseAndValidateSystemBackup(serializeSystemBackup(fresh));
+    assert.equal(parsed.ok, true);
+    if (parsed.ok) {
+      assert.equal(parsed.state.settings.dailyReminderEnabled, true);
+      assert.equal(parsed.state.settings.dailyReminderHour, 23);
+      assert.equal(parsed.state.settings.dailyReminderMinute, 0);
+    }
+  });
 });

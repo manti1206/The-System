@@ -179,6 +179,9 @@ export function createInitialSystemState(
       hapticsEnabled: true,
       themeId: 'cian',
       trainingDays: undefined,
+      dailyReminderEnabled: false,
+      dailyReminderHour: 20,
+      dailyReminderMinute: 0,
     },
     quests: dailyPlan.quests,
     dailyQuestDate: todayIso,
@@ -491,6 +494,18 @@ export function parseAndValidateSystemBackup(
           ? (rawSettings.themeId as ThemeId)
           : 'cian',
       trainingDays: normalizeTrainingDays(rawSettings.trainingDays),
+      dailyReminderEnabled:
+        typeof rawSettings.dailyReminderEnabled === 'boolean'
+          ? rawSettings.dailyReminderEnabled
+          : false,
+      dailyReminderHour:
+        isFiniteNumber(rawSettings.dailyReminderHour)
+          ? Math.min(23, Math.max(0, Math.floor(rawSettings.dailyReminderHour)))
+          : 20,
+      dailyReminderMinute:
+        isFiniteNumber(rawSettings.dailyReminderMinute)
+          ? Math.min(59, Math.max(0, Math.floor(rawSettings.dailyReminderMinute)))
+          : 0,
     },
     quests: candidate.quests as Quest[],
     dailyQuestDate:

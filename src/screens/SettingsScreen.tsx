@@ -11,7 +11,12 @@ import {
   View,
 } from 'react-native';
 import { HunterEmblem } from '../components/HunterEmblem';
-import { triggerLightHaptic, triggerWarningHaptic, useTheme } from '../hooks';
+import {
+  syncDailyReminder,
+  triggerLightHaptic,
+  triggerWarningHaptic,
+  useTheme,
+} from '../hooks';
 import {
   INJURY_LABELS,
   type EquipmentProfile,
@@ -58,6 +63,18 @@ const WEEKDAY_TOGGLES: ReadonlyArray<{ day: WeekdayIndex; short: string }> = [
 
 const DEFAULT_TRAINING_DAYS: readonly WeekdayIndex[] = [1, 2, 3, 4, 5, 6];
 
+const REMINDER_PRESETS: ReadonlyArray<{
+  hour: number;
+  minute: number;
+  label: string;
+}> = [
+  { hour: 8, minute: 0, label: '08:00' },
+  { hour: 13, minute: 0, label: '13:00' },
+  { hour: 19, minute: 0, label: '19:00' },
+  { hour: 20, minute: 0, label: '20:00' },
+  { hour: 21, minute: 30, label: '21:30' },
+];
+
 const EQUIPMENT_OPTIONS: ReadonlyArray<{ key: EquipmentProfile; label: string }> = [
   { key: 'bodyweight', label: 'Peso corporal' },
   { key: 'minimal', label: 'Mínimo' },
@@ -96,7 +113,43 @@ export function SettingsScreen({
   const [backupText, setBackupText] = useState('');
   const [backupFeedback, setBackupFeedback] = useState<string | null>(null);
   const [scheduleFeedback, setScheduleFeedback] = useState<string | null>(null);
+  const [reminderFeedback, setReminderFeedback] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+
+  const reminderEnabled = Boolean(state.settings.dailyReminderEnabled);
+  const reminderHour = state.settings.dailyReminderHour ?? 20;
+  const reminderMinute = state.settings.dailyReminderMinute ?? 0;
+
+  const handleToggleReminder = async (enabled: boolean) => {
+    const res = await syncDailyReminder({
+      enabled,
+      hour: reminderHour,
+      minute: reminderMinute,
+    });
+    setReminderFeedback(res.message);
+    onUpdateSettings({
+      dailyReminderEnabled: res.ok ? enabled : false,
+      dailyReminderHour: reminderHour,
+      dailyReminderMinute: reminderMinute,
+    });
+    void triggerLightHaptic(state.settings.hapticsEnabled);
+  };
+
+  const handleSelectReminderTime = async (hour: number, minute: number) => {
+    onUpdateSettings({
+      dailyReminderHour: hour,
+      dailyReminderMinute: minute,
+    });
+    if (reminderEnabled) {
+      const res = await syncDailyReminder({ enabled: true, hour, minute });
+      setReminderFeedback(res.message);
+    } else {
+      setReminderFeedback(
+        `Hora guardada (${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}). Activa el interruptor para programarla.`,
+      );
+    }
+    void triggerLightHaptic(state.settings.hapticsEnabled);
+  };
 
   const activeTrainingDays =
     state.settings.trainingDays && state.settings.trainingDays.length > 0
@@ -509,6 +562,51 @@ export function SettingsScreen({
             }}
           />
         </View>
+
+        <View style={styles.toggleRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.toggleLabel}>
+              Recordatorio diario (100% offline)
+            </Text>
+            <Text style={styles.toggleDesc}>
+              Notificación local para proteger tu racha y tus misiones.
+            </Text>
+          </View>
+          <Switch
+            value={reminderEnabled}
+            onValueChange={(value) => void handleToggleReminder(value)}
+            trackColor={{
+              false: colors.surfaceElevated,
+              true: colors.accent,
+            }}
+          />
+        </View>
+
+        <Text style={styles.label}>Hora del recordatorio</Text>
+        <View style={styles.chipRow}>
+          {REMINDER_PRESETS.map((preset) => {
+            const active =
+              reminderHour === preset.hour && reminderMinute === preset.minute;
+            return (
+              <Pressable
+                key={preset.label}
+                style={[styles.chip, active && styles.chipActive]}
+                onPress={() =>
+                  void handleSelectReminderTime(preset.hour, preset.minute)
+                }
+              >
+                <Text
+                  style={[styles.chipText, active && styles.chipTextActive]}
+                >
+                  {preset.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {reminderFeedback ? (
+          <Text style={styles.feedbackText}>{reminderFeedback}</Text>
+        ) : null}
       </View>
 
       <View style={styles.card}>

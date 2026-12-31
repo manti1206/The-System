@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { CelebrationModal } from './src/components/CelebrationModal';
 import { HunterEmblem } from './src/components/HunterEmblem';
 import {
   ThemeProvider,
@@ -334,6 +335,11 @@ function AppShell({ system, updater }: AppShellProps) {
           </View>
         </View>
       </Modal>
+      <CelebrationModal
+        event={system.activeCelebration}
+        hapticsEnabled={system.state.settings.hapticsEnabled}
+        onClose={system.dismissCelebration}
+      />
     </SafeAreaView>
   );
 }

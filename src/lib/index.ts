@@ -11,3 +11,4 @@ export * from './calendar';
 export * from './analytics';
 export * from './achievements';
 export * from './onboarding';
+export * from './celebrations';

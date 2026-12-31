@@ -12,22 +12,23 @@
   </a>
 </p>
 
-Aplicación móvil gamificada de productividad personal construida con **React Native**, **Expo** y **TypeScript**. Convierte hábitos, entrenamiento y sesiones de enfoque en misiones, XP y progresión de rangos con almacenamiento local (`AsyncStorage`) y tema oscuro.
+Aplicación móvil offline-first gamificada de entrenamiento, hábitos y productividad personal construida con **React Native**, **Expo** y **TypeScript estricto**. Convierte rutinas reales, nutrición y sesiones de enfoque en misiones, XP, logros y progresión de rangos (`E → S`) con almacenamiento local (`AsyncStorage`), 5 temas dinámicos y cero servidores/IA.
 
 ---
 
-## Pantallas y Módulos
+## Pantallas y Módulos (v0.2.0)
 
 | Módulo | Función principal |
 | :--- | :--- |
-| **Estado** | Perfil, rango actual, experiencia (XP), emblema y resumen diario. |
-| **Misiones** | Seguimiento de objetivos diarios y recompensas de progreso. |
-| **Entreno** | Registro y seguimiento de sesiones de entrenamiento físico. |
-| **Enfoque** | Temporizador para sesiones de concentración y trabajo profundo. |
-| **Tienda** | Recompensas canjeables y gestión de elementos del sistema. |
-| **Calendario** | Vista histórica y planificación en modal integrado. |
-| **Manual** | Guía rápida integrada con navegación directa a cada pestaña. |
-| **Ajustes** | Tema, respuesta háptica y comprobación de actualizaciones de la app. |
+| **Estado** | Perfil, insignia hexagonal de rango (`E → S`), 4 KPIs, radar SVG de 5 ejes, gráficos (`1M/3M/6M/Todo`), 12 logros desbloqueables y modales de celebración. |
+| **Misiones** | HUD *Info de la Quest*, tira semanal `Lun–Dom`, cuenta regresiva a medianoche, **Regenerar Quest**, **Descansar hoy**, hábitos, *Deshacer* y penalización opcional. |
+| **Entreno Pro** | 4 pestañas (*Sesión*, *Programas E→S*, *Biblioteca* y *Biometría*): mapa anatómico SVG, posturas vectoriales, alertas por lesiones, `e1RM`, *stall check*, **Macros (P/C/G)** y **Escala IMC**. |
+| **Enfoque** | Temporizador Pomodoro (`15/25/45/60` min) con recompensas en `INT/PER`, monedas y progreso de *Boss Gate*. |
+| **Tienda y Gates** | Buffs pasivos equipables, consumibles y *Boss Gates* obligatorios para ascender de rango `E → S`. |
+| **Despertar (90 días)** | Evaluación guiada inicial (repetible desde Ajustes) con protección articular, calorías/macros y proyección de potencial y rango a 90 días. |
+| **Calendario** | Historial mensual para consultar, editar, mover entre fechas o borrar registros anteriores. |
+| **Manual** | Guía interactiva visual con avatares SVG, demos en vivo, preguntas frecuentes y glosario. |
+| **Ajustes** | 5 temas dinámicos, agenda de días de entreno, lesiones, **recordatorio diario offline**, respaldos JSON y actualizador vía GitHub Releases. |
 
 ---
 
@@ -59,13 +60,32 @@ Scripts disponibles:
 | `npm run ios` | Ejecuta la app en iOS |
 | `npm run web` | Ejecuta la versión web |
 | `npm run typecheck` | Verificación estricta de tipos con TypeScript |
-| `npm test` | Ejecuta las 9 suites de pruebas unitarias (`tests/*.test.ts`) |
+| `npm test` | Ejecuta todas las suites de pruebas unitarias (`tests/*.test.ts`) |
+
+---
+
+## Firma fija del APK en GitHub Actions (Keystore)
+
+Por defecto el workflow compila con la firma estándar de `expo prebuild`. Para asegurar actualizaciones `.apk` siempre firmadas con la **misma clave privada** (y poder instalar encima sin desinstalar ni perder datos), puedes añadir estos 4 secretos opcionales en **Settings → Secrets and variables → Actions**:
+
+| Secret | Valor |
+| :--- | :--- |
+| `ANDROID_KEYSTORE_BASE64` | Contenido del `.keystore` codificado en Base64 |
+| `ANDROID_KEYSTORE_PASSWORD` | Contraseña del keystore |
+| `ANDROID_KEY_ALIAS` | Alias de la clave |
+| `ANDROID_KEY_PASSWORD` | Contraseña de la clave |
+
+Comando para generar el keystore localmente:
+
+```bash
+keytool -genkeypair -v -storetype PKCS12 -keystore release.keystore -alias thesystem -keyalg RSA -keysize 2048 -validity 10000
+```
 
 ---
 
 ## Pruebas Unitarias
 
-El repositorio incluye pruebas en `tests/` cubriendo biometría, calendario, manual, misiones, tienda, almacenamiento, entrenamiento, actualizador y sistema de XP.
+El repositorio incluye pruebas puras en `tests/` (`node --test`) cubriendo logros, analítica, biometría, calendario, celebraciones, manual, misiones, onboarding, tienda, almacenamiento, entrenamiento, actualizador y sistema de XP.
 
 ---
 

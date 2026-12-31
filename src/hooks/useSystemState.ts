@@ -15,6 +15,7 @@ import {
   createCustomHabitQuest,
   createInitialSystemState,
   deleteCalendarEntry,
+  detectCelebrationEvents,
   editFocusSessionEntry,
   editWeightEntry,
   editWorkoutSetEntry,
@@ -39,6 +40,7 @@ import {
   useConsumableItem,
   type BiometricsProfile,
   type CalendarEntryRef,
+  type CelebrationEvent,
   type EditWorkoutSetInput,
   type EquipmentProfile,
   type InjuryArea,
@@ -258,7 +260,12 @@ export function useSystemState() {
   );
   const [hydrated, setHydrated] = useState(false);
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
+  const [celebrationQueue, setCelebrationQueue] = useState<CelebrationEvent[]>(
+    [],
+  );
   const skipNextPersistRef = useRef(false);
+  const prevStateForCelebrationsRef = useRef<SystemState | null>(null);
+  const suppressCelebrationsRef = useRef(false);
 
   // Instant offline-first load from AsyncStorage
   useEffect(() => {
@@ -309,6 +316,29 @@ export function useSystemState() {
       setPersistenceError('No se pudo guardar el progreso en el dispositivo.');
     });
   }, [state, hydrated]);
+
+  // Detect level-ups, rank-ups, and newly unlocked achievements
+  useEffect(() => {
+    if (!hydrated) return;
+
+    const prev = prevStateForCelebrationsRef.current;
+    prevStateForCelebrationsRef.current = state;
+
+    if (!prev) return;
+    if (suppressCelebrationsRef.current) {
+      suppressCelebrationsRef.current = false;
+      return;
+    }
+
+    const newEvents = detectCelebrationEvents(prev, state);
+    if (newEvents.length > 0) {
+      setCelebrationQueue((q) => [...q, ...newEvents]);
+    }
+  }, [state, hydrated]);
+
+  const dismissCelebration = useCallback(() => {
+    setCelebrationQueue((q) => q.slice(1));
+  }, []);
 
   const completeQuest = useCallback(
     (questId: string): ActionResult => {
@@ -1364,12 +1394,16 @@ export function useSystemState() {
       return { ok: false, message: parsed.error };
     }
 
+    suppressCelebrationsRef.current = true;
+    setCelebrationQueue([]);
     setState(applyDailyRollover(parsed.state, getTodayIsoDate()));
     setPersistenceError(null);
     return { ok: true, message: 'Respaldo importado correctamente.' };
   }, []);
 
   const resetProgress = useCallback((): void => {
+    suppressCelebrationsRef.current = true;
+    setCelebrationQueue([]);
     const fresh = createInitialSystemState(getTodayIsoDate());
     setState(fresh);
     setPersistenceError(null);
@@ -1481,5 +1515,7 @@ export function useSystemState() {
     editCalendarWeight,
     editCalendarFocus,
     deleteCalendarEntry: deleteCalendarEntryAction,
+    activeCelebration: celebrationQueue[0] ?? null,
+    dismissCelebration,
   };
 }
