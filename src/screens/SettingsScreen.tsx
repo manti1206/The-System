@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -10,7 +10,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { triggerLightHaptic, triggerWarningHaptic } from '../hooks';
+import { HunterEmblem } from '../components/HunterEmblem';
+import { triggerLightHaptic, triggerWarningHaptic, useTheme } from '../hooks';
 import type {
   EquipmentProfile,
   PlayerRole,
@@ -18,7 +19,7 @@ import type {
   SystemState,
   UpdateCheckResult,
 } from '../lib';
-import { theme } from '../theme';
+import { THEME_LIST, theme, type ThemePalette } from '../theme';
 
 interface SettingsScreenProps {
   state: SystemState;
@@ -67,6 +68,9 @@ export function SettingsScreen({
   onResetProgress,
   onOpenManual,
 }: SettingsScreenProps) {
+  const { colors, activeThemeId, setTheme } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [nameInput, setNameInput] = useState(state.player.name);
   const [backupText, setBackupText] = useState('');
   const [backupFeedback, setBackupFeedback] = useState<string | null>(null);
@@ -121,7 +125,7 @@ export function SettingsScreen({
           <Ionicons
             name="book-outline"
             size={22}
-            color={theme.colors.primary}
+            color={colors.primary}
           />
         </View>
         <View style={styles.manualTextWrap}>
@@ -133,9 +137,111 @@ export function SettingsScreen({
         <Ionicons
           name="chevron-forward"
           size={20}
-          color={theme.colors.primary}
+          color={colors.accent}
         />
       </Pressable>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>
+          NÚCLEO DEL SISTEMA — CALIBRACIÓN DE COLOR
+        </Text>
+        <Text style={styles.toggleDesc}>
+          Selecciona la energía visual de tu interfaz. El cambio es instantáneo y se guarda localmente.
+        </Text>
+
+        <View style={styles.themeGrid}>
+          {THEME_LIST.map((palette) => {
+            const active = activeThemeId === palette.id;
+            return (
+              <Pressable
+                key={palette.id}
+                style={[
+                  styles.themeCard,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: active ? palette.accent : palette.glowBorder,
+                    borderWidth: active ? 1.8 : 1,
+                  },
+                ]}
+                onPress={() => {
+                  setTheme(palette.id);
+                  void triggerLightHaptic(state.settings.hapticsEnabled);
+                }}
+              >
+                <View style={styles.themeTopRow}>
+                  <HunterEmblem
+                    accentColor={palette.accent}
+                    bgColor={palette.bg}
+                    glowBorder={palette.glowBorder}
+                    size={42}
+                  />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text
+                      style={[
+                        styles.themeName,
+                        { color: palette.textAccent },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {palette.name}
+                    </Text>
+                    <Text style={styles.themeSubtitle}>
+                      {palette.subtitle}
+                    </Text>
+                  </View>
+                  {active ? (
+                    <View
+                      style={[
+                        styles.activeBadge,
+                        { backgroundColor: palette.accent },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.activeBadgeText,
+                          { color: palette.bg },
+                        ]}
+                      >
+                        ACTIVO
+                      </Text>
+                    </View>
+                  ) : palette.badge ? (
+                    <View
+                      style={[
+                        styles.rankHintBadge,
+                        { borderColor: palette.accent },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.rankHintText,
+                          { color: palette.textAccent },
+                        ]}
+                      >
+                        {palette.badge}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+
+                <View style={styles.swatchRow}>
+                  {[
+                    palette.bg,
+                    palette.surfaceElevated,
+                    palette.accent,
+                    palette.textAccent,
+                  ].map((hex) => (
+                    <View
+                      key={`${palette.id}-${hex}`}
+                      style={[styles.swatch, { backgroundColor: hex }]}
+                    />
+                  ))}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
 
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>PERFIL Y EQUIPO</Text>
@@ -147,7 +253,7 @@ export function SettingsScreen({
             value={nameInput}
             onChangeText={setNameInput}
             placeholder="Tu nombre"
-            placeholderTextColor={theme.colors.textMuted}
+            placeholderTextColor={colors.textMuted}
           />
           <Pressable
             style={styles.smallPrimaryBtn}
@@ -236,8 +342,8 @@ export function SettingsScreen({
               onUpdateSettings({ penaltiesEnabled: value })
             }
             trackColor={{
-              false: theme.colors.surfaceElevated,
-              true: theme.colors.danger,
+              false: colors.surfaceElevated,
+              true: colors.danger,
             }}
           />
         </View>
@@ -254,8 +360,8 @@ export function SettingsScreen({
               onUpdateSettings({ hapticsEnabled: value })
             }
             trackColor={{
-              false: theme.colors.surfaceElevated,
-              true: theme.colors.primary,
+              false: colors.surfaceElevated,
+              true: colors.primary,
             }}
           />
         </View>
@@ -265,7 +371,7 @@ export function SettingsScreen({
         <Text style={styles.sectionTitle}>RESPALDO JSON</Text>
         <View style={styles.btnRow}>
           <Pressable style={[styles.primaryBtn, { flex: 1 }]} onPress={handleExport}>
-            <Ionicons name="copy-outline" size={16} color={theme.colors.bg} />
+            <Ionicons name="copy-outline" size={16} color={colors.bg} />
             <Text style={styles.primaryBtnText}>Exportar y copiar</Text>
           </Pressable>
           <Pressable style={styles.secondaryBtn} onPress={handlePaste}>
@@ -277,7 +383,7 @@ export function SettingsScreen({
           style={styles.jsonInput}
           multiline
           placeholder="Pega aquí tu respaldo JSON para importar..."
-          placeholderTextColor={theme.colors.textMuted}
+          placeholderTextColor={colors.textMuted}
           value={backupText}
           onChangeText={setBackupText}
         />
@@ -307,7 +413,7 @@ export function SettingsScreen({
           <Ionicons
             name="cloud-download-outline"
             size={16}
-            color={theme.colors.bg}
+            color={colors.bg}
           />
           <Text style={styles.primaryBtnText}>
             {checkingUpdate ? 'Buscando...' : 'Buscar actualizaciones'}
@@ -344,7 +450,7 @@ export function SettingsScreen({
       </View>
 
       <View style={styles.card}>
-        <Text style={[styles.sectionTitle, { color: theme.colors.danger }]}>
+        <Text style={[styles.sectionTitle, { color: colors.danger }]}>
           ZONA DE PELIGRO
         </Text>
         {!confirmReset ? (
@@ -380,10 +486,10 @@ export function SettingsScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemePalette) => StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: theme.colors.bg,
+    backgroundColor: colors.bg,
   },
   content: {
     padding: theme.spacing.lg,
@@ -394,8 +500,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.md,
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.borderActive,
+    backgroundColor: colors.surface,
+    borderColor: colors.borderActive,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
@@ -404,8 +510,8 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.primarySoft,
-    borderColor: theme.colors.borderActive,
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.borderActive,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -417,16 +523,68 @@ const styles = StyleSheet.create({
   manualTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   manualDesc: {
     fontSize: 12,
     lineHeight: 16,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
+  },
+  themeGrid: {
+    gap: theme.spacing.sm,
+  },
+  themeCard: {
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    gap: theme.spacing.sm,
+  },
+  themeTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  themeName: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  themeSubtitle: {
+    fontSize: 11,
+    color: colors.textSecondary,
+  },
+  activeBadge: {
+    borderRadius: theme.radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  activeBadgeText: {
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  rankHintBadge: {
+    borderWidth: 1,
+    borderRadius: theme.radius.pill,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  rankHintText: {
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  swatchRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  swatch: {
+    flex: 1,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 0.5,
+    borderColor: 'rgba(255,255,255,0.12)',
   },
   card: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
@@ -439,28 +597,28 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     ...theme.typography.heading,
-    color: theme.colors.text,
+    color: colors.text,
   },
   label: {
     ...theme.typography.label,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
   },
   nameRow: {
     flexDirection: 'row',
     gap: theme.spacing.sm,
   },
   input: {
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: 8,
-    color: theme.colors.text,
+    color: colors.text,
     fontSize: 14,
   },
   smallPrimaryBtn: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing.lg,
     justifyContent: 'center',
@@ -468,7 +626,7 @@ const styles = StyleSheet.create({
   smallPrimaryBtnText: {
     fontSize: 13,
     fontWeight: '800',
-    color: theme.colors.bg,
+    color: colors.bg,
   },
   chipRow: {
     flexDirection: 'row',
@@ -477,22 +635,22 @@ const styles = StyleSheet.create({
   },
   chip: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: colors.border,
     borderRadius: theme.radius.sm,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: 6,
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
   },
   chipActive: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primarySoft,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
   },
   chipText: {
     ...theme.typography.mono,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   chipTextActive: {
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   toggleRow: {
     flexDirection: 'row',
@@ -502,11 +660,11 @@ const styles = StyleSheet.create({
   toggleLabel: {
     fontSize: 14,
     fontWeight: '700',
-    color: theme.colors.text,
+    color: colors.text,
   },
   toggleDesc: {
     fontSize: 12,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
   },
   btnRow: {
     flexDirection: 'row',
@@ -517,67 +675,67 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: theme.spacing.xs,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: theme.radius.md,
     paddingVertical: 10,
   },
   primaryBtnText: {
     fontSize: 13,
     fontWeight: '800',
-    color: theme.colors.bg,
+    color: colors.bg,
   },
   secondaryBtn: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: colors.border,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing.lg,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
   },
   secondaryBtnFull: {
     borderWidth: 1,
-    borderColor: theme.colors.borderActive,
+    borderColor: colors.borderActive,
     borderRadius: theme.radius.md,
     paddingVertical: 10,
     alignItems: 'center',
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
   },
   secondaryBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: theme.colors.text,
+    color: colors.text,
   },
   jsonInput: {
     minHeight: 92,
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: theme.spacing.sm,
-    color: theme.colors.text,
+    color: colors.text,
     fontSize: 12,
     textAlignVertical: 'top',
   },
   feedbackText: {
     ...theme.typography.body,
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   versionText: {
     ...theme.typography.mono,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   successText: {
     ...theme.typography.body,
-    color: theme.colors.success,
+    color: colors.success,
   },
   warnText: {
     ...theme.typography.body,
-    color: theme.colors.warning,
+    color: colors.warning,
   },
   updateBox: {
-    backgroundColor: theme.colors.primarySoft,
-    borderColor: theme.colors.primary,
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primary,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
@@ -586,10 +744,10 @@ const styles = StyleSheet.create({
   updateTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   downloadBtn: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: theme.radius.md,
     paddingVertical: 8,
     alignItems: 'center',
@@ -597,11 +755,11 @@ const styles = StyleSheet.create({
   downloadBtnText: {
     fontSize: 13,
     fontWeight: '800',
-    color: theme.colors.bg,
+    color: colors.bg,
   },
   dangerBtnOutline: {
     borderWidth: 1,
-    borderColor: theme.colors.danger,
+    borderColor: colors.danger,
     borderRadius: theme.radius.md,
     paddingVertical: 10,
     alignItems: 'center',
@@ -610,10 +768,10 @@ const styles = StyleSheet.create({
   dangerBtnText: {
     fontSize: 13,
     fontWeight: '800',
-    color: theme.colors.danger,
+    color: colors.danger,
   },
   dangerBtn: {
-    backgroundColor: theme.colors.danger,
+    backgroundColor: colors.danger,
     borderRadius: theme.radius.md,
     paddingVertical: 10,
     alignItems: 'center',
@@ -621,6 +779,6 @@ const styles = StyleSheet.create({
   dangerSolidText: {
     fontSize: 13,
     fontWeight: '800',
-    color: theme.colors.text,
+    color: colors.text,
   },
 });

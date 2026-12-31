@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -8,7 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { triggerLightHaptic, triggerSuccessHaptic, triggerWarningHaptic } from '../hooks';
+import { triggerLightHaptic, triggerSuccessHaptic, triggerWarningHaptic, useTheme } from '../hooks';
 import {
   DAILY_XP_CAP,
   HUNTER_RANKS,
@@ -16,7 +16,7 @@ import {
   type StatKey,
   type SystemState,
 } from '../lib';
-import { theme } from '../theme';
+import { theme, type ThemePalette } from '../theme';
 
 interface MissionsScreenProps {
   state: SystemState;
@@ -48,6 +48,9 @@ export function MissionsScreen({
   onDeleteQuest,
   onCompletePenaltyTask,
 }: MissionsScreenProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [title, setTitle] = useState('');
   const [difficulty, setDifficulty] = useState<QuestDifficulty>('E');
   const [stat, setStat] = useState<StatKey>('PER');
@@ -121,7 +124,7 @@ export function MissionsScreen({
               {
                 width: `${Math.round(capRatio * 100)}%`,
                 backgroundColor:
-                  capRatio >= 1 ? theme.colors.warning : theme.colors.primary,
+                  capRatio >= 1 ? colors.warning : colors.primary,
               },
             ]}
           />
@@ -133,7 +136,7 @@ export function MissionsScreen({
       {state.penalty.active ? (
         <View style={styles.penaltyCard}>
           <View style={styles.penaltyHeader}>
-            <Ionicons name="warning-outline" size={20} color={theme.colors.danger} />
+            <Ionicons name="warning-outline" size={20} color={colors.danger} />
             <Text style={styles.penaltyTitle}>ZONA DE PENALIZACIÓN</Text>
           </View>
           <Text style={styles.penaltyBody}>
@@ -162,7 +165,7 @@ export function MissionsScreen({
                   <Text
                     style={[
                       styles.rankChip,
-                      { color: theme.colors.ranks[quest.difficulty] },
+                      { color: colors.ranks[quest.difficulty] },
                     ]}
                   >
                     {quest.difficulty}
@@ -188,12 +191,12 @@ export function MissionsScreen({
                 <Ionicons
                   name={completed ? 'arrow-undo-outline' : 'ellipse-outline'}
                   size={18}
-                  color={completed ? theme.colors.success : theme.colors.bg}
+                  color={completed ? colors.success : colors.bg}
                 />
                 <Text
                   style={[
                     styles.completeBtnText,
-                    completed && { color: theme.colors.success },
+                    completed && { color: colors.success },
                   ]}
                 >
                   {completed ? 'Deshacer' : 'Listo'}
@@ -210,7 +213,7 @@ export function MissionsScreen({
         <TextInput
           style={styles.input}
           placeholder="Nuevo hábito (ej. Leer 20 páginas)"
-          placeholderTextColor={theme.colors.textMuted}
+          placeholderTextColor={colors.textMuted}
           value={title}
           onChangeText={setTitle}
         />
@@ -259,7 +262,7 @@ export function MissionsScreen({
         </View>
 
         <Pressable style={styles.primaryBtn} onPress={handleAddHabit}>
-          <Ionicons name="add-circle-outline" size={18} color={theme.colors.bg} />
+          <Ionicons name="add-circle-outline" size={18} color={colors.bg} />
           <Text style={styles.primaryBtnText}>Agregar hábito</Text>
         </Pressable>
 
@@ -280,7 +283,7 @@ export function MissionsScreen({
                     <Text
                       style={[
                         styles.rankChip,
-                        { color: theme.colors.ranks[quest.difficulty] },
+                        { color: colors.ranks[quest.difficulty] },
                       ]}
                     >
                       {quest.difficulty}
@@ -309,7 +312,7 @@ export function MissionsScreen({
                     <Ionicons
                       name={completed ? 'arrow-undo-outline' : 'checkmark-outline'}
                       size={18}
-                      color={completed ? theme.colors.success : theme.colors.bg}
+                      color={completed ? colors.success : colors.bg}
                     />
                   </Pressable>
                   <Pressable
@@ -319,7 +322,7 @@ export function MissionsScreen({
                     <Ionicons
                       name="trash-outline"
                       size={16}
-                      color={theme.colors.danger}
+                      color={colors.danger}
                     />
                   </Pressable>
                 </View>
@@ -332,10 +335,10 @@ export function MissionsScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemePalette) => StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: theme.colors.bg,
+    backgroundColor: colors.bg,
   },
   content: {
     padding: theme.spacing.lg,
@@ -343,8 +346,8 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing.xxl,
   },
   card: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
@@ -358,11 +361,11 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     ...theme.typography.label,
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   dayTag: {
-    backgroundColor: theme.colors.primarySoft,
-    borderColor: theme.colors.borderActive,
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.borderActive,
     borderWidth: 1,
     borderRadius: theme.radius.pill,
     paddingHorizontal: theme.spacing.sm,
@@ -371,7 +374,7 @@ const styles = StyleSheet.create({
   dayTagText: {
     fontSize: 11,
     fontWeight: '700',
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   barHeader: {
     flexDirection: 'row',
@@ -379,19 +382,19 @@ const styles = StyleSheet.create({
   },
   barLabel: {
     ...theme.typography.body,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   barMeta: {
     ...theme.typography.mono,
-    color: theme.colors.text,
+    color: colors.text,
   },
   barTrack: {
     height: 8,
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: theme.radius.pill,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: colors.border,
   },
   barFill: {
     height: '100%',
@@ -399,11 +402,11 @@ const styles = StyleSheet.create({
   },
   feedback: {
     ...theme.typography.body,
-    color: theme.colors.success,
+    color: colors.success,
   },
   penaltyCard: {
     backgroundColor: 'rgba(255, 69, 96, 0.12)',
-    borderColor: theme.colors.danger,
+    borderColor: colors.danger,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
@@ -416,18 +419,18 @@ const styles = StyleSheet.create({
   },
   penaltyTitle: {
     ...theme.typography.heading,
-    color: theme.colors.danger,
+    color: colors.danger,
   },
   penaltyBody: {
     ...theme.typography.body,
-    color: theme.colors.text,
+    color: colors.text,
   },
   penaltyProgress: {
     ...theme.typography.mono,
-    color: theme.colors.warning,
+    color: colors.warning,
   },
   penaltyBtn: {
-    backgroundColor: theme.colors.danger,
+    backgroundColor: colors.danger,
     borderRadius: theme.radius.md,
     paddingVertical: theme.spacing.sm,
     alignItems: 'center',
@@ -436,19 +439,19 @@ const styles = StyleSheet.create({
   penaltyBtnText: {
     fontSize: 13,
     fontWeight: '800',
-    color: theme.colors.text,
+    color: colors.text,
   },
   sectionTitle: {
     ...theme.typography.heading,
-    color: theme.colors.text,
+    color: colors.text,
   },
   questItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: theme.spacing.md,
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
@@ -472,59 +475,59 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 4,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: colors.surface,
   },
   questTitle: {
     flex: 1,
     fontSize: 14,
     fontWeight: '700',
-    color: theme.colors.text,
+    color: colors.text,
   },
   questTitleDone: {
     textDecorationLine: 'line-through',
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   questDesc: {
     fontSize: 12,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   rewardText: {
     ...theme.typography.mono,
-    color: theme.colors.gold,
+    color: colors.gold,
     fontSize: 11,
   },
   completeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: theme.radius.md,
     paddingVertical: 8,
     paddingHorizontal: 10,
   },
   completeBtnDone: {
     backgroundColor: 'rgba(34, 229, 139, 0.14)',
-    borderColor: theme.colors.success,
+    borderColor: colors.success,
     borderWidth: 1,
   },
   completeBtnText: {
     fontSize: 12,
     fontWeight: '800',
-    color: theme.colors.bg,
+    color: colors.bg,
   },
   input: {
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
-    color: theme.colors.text,
+    color: colors.text,
     fontSize: 14,
   },
   chipLabel: {
     ...theme.typography.label,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
   },
   chipRow: {
     flexDirection: 'row',
@@ -533,40 +536,40 @@ const styles = StyleSheet.create({
   },
   chip: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: colors.border,
     borderRadius: theme.radius.sm,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: 6,
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
   },
   chipActive: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primarySoft,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
   },
   chipText: {
     ...theme.typography.mono,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   chipTextActive: {
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   primaryBtn: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     gap: theme.spacing.xs,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: theme.radius.md,
     paddingVertical: 10,
   },
   primaryBtnText: {
     fontSize: 14,
     fontWeight: '800',
-    color: theme.colors.bg,
+    color: colors.bg,
   },
   emptyText: {
     ...theme.typography.body,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     textAlign: 'center',
   },
   customActions: {
@@ -574,13 +577,13 @@ const styles = StyleSheet.create({
     gap: theme.spacing.xs,
   },
   smallActionBtn: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: theme.radius.sm,
     padding: 8,
   },
   deleteBtn: {
     borderWidth: 1,
-    borderColor: theme.colors.danger,
+    borderColor: colors.danger,
     borderRadius: theme.radius.sm,
     padding: 8,
     backgroundColor: 'rgba(255, 69, 96, 0.1)',

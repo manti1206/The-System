@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SystemAvatar } from '../components/SystemAvatars';
-import { triggerLightHaptic } from '../hooks';
+import { triggerLightHaptic, useTheme } from '../hooks';
 import {
   DAILY_XP_CAP,
   HUNTER_RANKS,
@@ -35,7 +35,7 @@ import {
   type ManualSection,
   type ManualTargetTab,
 } from '../lib';
-import { theme } from '../theme';
+import { theme, type ThemePalette } from '../theme';
 
 interface ManualScreenProps {
   hapticsEnabled: boolean;
@@ -59,6 +59,9 @@ function ManualLiveDemo({
   demoType: ManualDemoType;
   hapticsEnabled: boolean;
 }) {
+  const { colors } = useTheme();
+  const demoStyles = useMemo(() => createDemoStyles(colors), [colors]);
+
   // Demo: offline
   const [airplaneMode, setAirplaneMode] = useState(true);
 
@@ -109,12 +112,12 @@ function ManualLiveDemo({
               <Ionicons
                 name={airplaneMode ? 'airplane' : 'wifi'}
                 size={13}
-                color={airplaneMode ? theme.colors.bg : theme.colors.text}
+                color={airplaneMode ? colors.bg : colors.text}
               />
               <Text
                 style={[
                   demoStyles.pillText,
-                  airplaneMode && { color: theme.colors.bg },
+                  airplaneMode && { color: colors.bg },
                 ]}
               >
                 {airplaneMode ? 'Sin internet' : 'Con red'}
@@ -206,9 +209,9 @@ function ManualLiveDemo({
     case 'missions': {
       const dayType = getDailyDayType(demoDate);
       const dayMeta = {
-        training: { label: 'Entrenamiento', xp: 155, color: theme.colors.primary },
-        light: { label: 'Recuperación', xp: 95, color: theme.colors.warning },
-        rest: { label: 'Descanso', xp: 60, color: theme.colors.success },
+        training: { label: 'Entrenamiento', xp: 155, color: colors.primary },
+        light: { label: 'Recuperación', xp: 95, color: colors.warning },
+        rest: { label: 'Descanso', xp: 60, color: colors.success },
       }[dayType];
       const penaltyEval = evaluateMissedDayPenalty({
         lastCompletedDate: '2026-12-28',
@@ -248,7 +251,7 @@ function ManualLiveDemo({
                 <Text
                   style={[
                     demoStyles.actBtnAltText,
-                    demoDate === d.iso && { color: theme.colors.bg },
+                    demoDate === d.iso && { color: colors.bg },
                   ]}
                 >
                   {d.label}
@@ -258,14 +261,14 @@ function ManualLiveDemo({
             <Pressable
               style={[
                 demoStyles.actBtnAlt,
-                demoShield && { borderColor: theme.colors.gold, backgroundColor: 'rgba(244,197,66,0.18)' },
+                demoShield && { borderColor: colors.gold, backgroundColor: 'rgba(244,197,66,0.18)' },
               ]}
               onPress={() => {
                 setDemoShield((s) => !s);
                 tap();
               }}
             >
-              <Text style={[demoStyles.actBtnAltText, demoShield && { color: theme.colors.gold }]}>
+              <Text style={[demoStyles.actBtnAltText, demoShield && { color: colors.gold }]}>
                 {demoShield ? 'Escudo ON' : 'Escudo OFF'}
               </Text>
             </Pressable>
@@ -352,12 +355,12 @@ function ManualLiveDemo({
             <Ionicons
               name={demoStall ? 'warning' : 'trending-up'}
               size={14}
-              color={demoStall ? theme.colors.warning : theme.colors.success}
+              color={demoStall ? colors.warning : colors.success}
             />
             <Text
               style={[
                 demoStyles.stallText,
-                { color: demoStall ? theme.colors.warning : theme.colors.success },
+                { color: demoStall ? colors.warning : colors.success },
               ]}
             >
               {demoStall
@@ -391,7 +394,7 @@ function ManualLiveDemo({
                 <Text
                   style={[
                     demoStyles.actBtnAltText,
-                    demoFocusMin === m && { color: theme.colors.bg },
+                    demoFocusMin === m && { color: colors.bg },
                   ]}
                 >
                   {m}m
@@ -406,7 +409,7 @@ function ManualLiveDemo({
             </View>
             <View style={demoStyles.kpiCell}>
               <Text style={demoStyles.kpiLbl}>ORO</Text>
-              <Text style={[demoStyles.kpiNum, { color: theme.colors.gold }]}>+{gold}</Text>
+              <Text style={[demoStyles.kpiNum, { color: colors.gold }]}>+{gold}</Text>
             </View>
             <View style={demoStyles.kpiCell}>
               <Text style={demoStyles.kpiLbl}>STATS</Text>
@@ -445,7 +448,7 @@ function ManualLiveDemo({
                 tap();
               }}
             >
-              <Text style={[demoStyles.actBtnAltText, hasDagger && { color: theme.colors.bg }]}>
+              <Text style={[demoStyles.actBtnAltText, hasDagger && { color: colors.bg }]}>
                 Daga (+5 XP)
               </Text>
             </Pressable>
@@ -459,7 +462,7 @@ function ManualLiveDemo({
                 tap();
               }}
             >
-              <Text style={[demoStyles.actBtnAltText, hasBlade && { color: theme.colors.bg }]}>
+              <Text style={[demoStyles.actBtnAltText, hasBlade && { color: colors.bg }]}>
                 Espada (+12%)
               </Text>
             </Pressable>
@@ -470,10 +473,10 @@ function ManualLiveDemo({
                 <View
                   style={[
                     demoStyles.rankDot,
-                    { borderColor: theme.colors.ranks[r] },
+                    { borderColor: colors.ranks[r] },
                   ]}
                 >
-                  <Text style={[demoStyles.rankDotText, { color: theme.colors.ranks[r] }]}>
+                  <Text style={[demoStyles.rankDotText, { color: colors.ranks[r] }]}>
                     {r}
                   </Text>
                 </View>
@@ -524,7 +527,7 @@ function ManualLiveDemo({
               <Text
                 style={[
                   demoStyles.actBtnAltText,
-                  sampleMode === 'valid' && { color: theme.colors.bg },
+                  sampleMode === 'valid' && { color: colors.bg },
                 ]}
               >
                 JSON Sano
@@ -533,7 +536,7 @@ function ManualLiveDemo({
             <Pressable
               style={[
                 demoStyles.actBtnAlt,
-                sampleMode === 'corrupt' && { borderColor: theme.colors.danger, backgroundColor: 'rgba(255,69,96,0.2)' },
+                sampleMode === 'corrupt' && { borderColor: colors.danger, backgroundColor: 'rgba(255,69,96,0.2)' },
               ]}
               onPress={() => {
                 setSampleMode('corrupt');
@@ -543,7 +546,7 @@ function ManualLiveDemo({
               <Text
                 style={[
                   demoStyles.actBtnAltText,
-                  sampleMode === 'corrupt' && { color: theme.colors.danger },
+                  sampleMode === 'corrupt' && { color: colors.danger },
                 ]}
               >
                 JSON Roto
@@ -559,12 +562,12 @@ function ManualLiveDemo({
             <Ionicons
               name={check.ok ? 'shield-checkmark' : 'close-circle'}
               size={15}
-              color={check.ok ? theme.colors.success : theme.colors.danger}
+              color={check.ok ? colors.success : colors.danger}
             />
             <Text
               style={[
                 demoStyles.stallText,
-                { color: check.ok ? theme.colors.success : theme.colors.danger },
+                { color: check.ok ? colors.success : colors.danger },
               ]}
             >
               {check.ok
@@ -583,6 +586,9 @@ export function ManualScreen({
   onNavigateToTab,
   onClose,
 }: ManualScreenProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [pillar, setPillar] = useState<ManualPillar>('flows');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'all' | ManualCategory>('all');
@@ -639,7 +645,7 @@ export function ManualScreen({
             <Text style={styles.title}>Centro Visual del Sistema</Text>
           </View>
           <Pressable style={styles.closeBtn} onPress={onClose}>
-            <Ionicons name="close" size={16} color={theme.colors.text} />
+            <Ionicons name="close" size={16} color={colors.text} />
             <Text style={styles.closeBtnText}>Volver</Text>
           </Pressable>
         </View>
@@ -682,17 +688,17 @@ export function ManualScreen({
         </View>
 
         <View style={styles.searchWrap}>
-          <Ionicons name="search-outline" size={17} color={theme.colors.primary} />
+          <Ionicons name="search-outline" size={17} color={colors.primary} />
           <TextInput
             style={styles.searchInput}
             placeholder="Buscar: stall, rango, calendario, respaldo..."
-            placeholderTextColor={theme.colors.textMuted}
+            placeholderTextColor={colors.textMuted}
             value={query}
             onChangeText={setQuery}
           />
           {query.length > 0 ? (
             <Pressable onPress={() => setQuery('')} hitSlop={8}>
-              <Ionicons name="close-circle" size={17} color={theme.colors.textSecondary} />
+              <Ionicons name="close-circle" size={17} color={colors.textSecondary} />
             </Pressable>
           ) : null}
         </View>
@@ -822,7 +828,7 @@ export function ManualScreen({
 
                 {/* Undo hint (La Cantera style) */}
                 <View style={styles.undoBox}>
-                  <Ionicons name="arrow-undo-outline" size={15} color={theme.colors.warning} />
+                  <Ionicons name="arrow-undo-outline" size={15} color={colors.warning} />
                   <Text style={styles.undoText}>{section.undoHint}</Text>
                 </View>
 
@@ -832,7 +838,7 @@ export function ManualScreen({
                     onPress={() => handleNavigate(section.targetTab)}
                   >
                     <Text style={styles.goBtnText}>{section.targetLabel}</Text>
-                    <Ionicons name="arrow-forward" size={15} color={theme.colors.bg} />
+                    <Ionicons name="arrow-forward" size={15} color={colors.bg} />
                   </Pressable>
                 </View>
               </View>
@@ -849,7 +855,7 @@ export function ManualScreen({
                   void triggerLightHaptic(hapticsEnabled);
                 }}
               >
-                <Ionicons name="chevron-back" size={16} color={theme.colors.text} />
+                <Ionicons name="chevron-back" size={16} color={colors.text} />
                 <Text style={styles.stepBtnText}>Anterior</Text>
               </Pressable>
               <Text style={styles.stepCounter}>
@@ -867,7 +873,7 @@ export function ManualScreen({
                 }}
               >
                 <Text style={styles.stepBtnText}>Siguiente</Text>
-                <Ionicons name="chevron-forward" size={16} color={theme.colors.text} />
+                <Ionicons name="chevron-forward" size={16} color={colors.text} />
               </Pressable>
             </View>
           ) : null}
@@ -901,11 +907,11 @@ export function ManualScreen({
                       <Ionicons
                         name={open ? 'chevron-up' : 'chevron-down'}
                         size={18}
-                        color={theme.colors.primary}
+                        color={colors.primary}
                       />
                     </View>
                     <View style={styles.quickAnswerPill}>
-                      <Ionicons name="bulb-outline" size={15} color={theme.colors.primary} />
+                      <Ionicons name="bulb-outline" size={15} color={colors.primary} />
                       <Text style={styles.quickAnswerText}>{qa.shortAnswer}</Text>
                     </View>
                   </Pressable>
@@ -926,7 +932,7 @@ export function ManualScreen({
                         onPress={() => handleNavigate(qa.targetTab)}
                       >
                         <Text style={styles.goBtnText}>{qa.targetLabel}</Text>
-                        <Ionicons name="arrow-forward" size={15} color={theme.colors.bg} />
+                        <Ionicons name="arrow-forward" size={15} color={colors.bg} />
                       </Pressable>
                     </View>
                   ) : null}
@@ -952,10 +958,10 @@ export function ManualScreen({
   );
 }
 
-const demoStyles = StyleSheet.create({
+const createDemoStyles = (colors: ThemePalette) => StyleSheet.create({
   box: {
-    backgroundColor: theme.colors.bg,
-    borderColor: theme.colors.borderActive,
+    backgroundColor: colors.bg,
+    borderColor: colors.borderActive,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
@@ -971,21 +977,21 @@ const demoStyles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 1.2,
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   readout: {
     ...theme.typography.mono,
     fontSize: 11,
-    color: theme.colors.success,
+    color: colors.success,
   },
   bigNumber: {
     fontSize: 18,
     fontWeight: '900',
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   subReadout: {
     fontSize: 11,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   pill: {
     flexDirection: 'row',
@@ -996,17 +1002,17 @@ const demoStyles = StyleSheet.create({
     borderRadius: theme.radius.pill,
   },
   pillCyan: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
   },
   pillIdle: {
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
     borderWidth: 1,
   },
   pillText: {
     fontSize: 11,
     fontWeight: '800',
-    color: theme.colors.text,
+    color: colors.text,
   },
   grid2: {
     flexDirection: 'row',
@@ -1018,8 +1024,8 @@ const demoStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.sm,
     paddingHorizontal: 8,
@@ -1029,28 +1035,28 @@ const demoStyles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: theme.colors.success,
+    backgroundColor: colors.success,
   },
   tileText: {
     flex: 1,
     fontSize: 11,
     fontWeight: '700',
-    color: theme.colors.text,
+    color: colors.text,
   },
   tileTag: {
     fontSize: 9,
     fontWeight: '800',
-    color: theme.colors.success,
+    color: colors.success,
   },
   track: {
     height: 8,
     borderRadius: theme.radius.pill,
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     overflow: 'hidden',
   },
   fill: {
     height: '100%',
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
   },
   btnRow: {
     flexDirection: 'row',
@@ -1059,7 +1065,7 @@ const demoStyles = StyleSheet.create({
     gap: 6,
   },
   actBtn: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: theme.radius.sm,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -1067,28 +1073,28 @@ const demoStyles = StyleSheet.create({
   actBtnText: {
     fontSize: 11,
     fontWeight: '800',
-    color: theme.colors.bg,
+    color: colors.bg,
   },
   actBtnAlt: {
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.sm,
     paddingHorizontal: 9,
     paddingVertical: 6,
   },
   actBtnSelected: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   actBtnAltText: {
     fontSize: 11,
     fontWeight: '700',
-    color: theme.colors.text,
+    color: colors.text,
   },
   centerVal: {
     ...theme.typography.mono,
-    color: theme.colors.text,
+    color: colors.text,
     minWidth: 34,
     textAlign: 'center',
   },
@@ -1098,21 +1104,21 @@ const demoStyles = StyleSheet.create({
     gap: 6,
     borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     paddingHorizontal: 10,
     paddingVertical: 7,
   },
   stallBarActive: {
-    borderColor: theme.colors.warning,
+    borderColor: colors.warning,
     backgroundColor: 'rgba(245, 184, 46, 0.12)',
   },
   okBar: {
-    borderColor: theme.colors.success,
+    borderColor: colors.success,
     backgroundColor: 'rgba(34, 229, 139, 0.12)',
   },
   errBar: {
-    borderColor: theme.colors.danger,
+    borderColor: colors.danger,
     backgroundColor: 'rgba(255, 69, 96, 0.12)',
   },
   stallText: {
@@ -1127,21 +1133,21 @@ const demoStyles = StyleSheet.create({
   kpiCell: {
     flex: 1,
     alignItems: 'center',
-    backgroundColor: theme.colors.surface,
+    backgroundColor: colors.surface,
     borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: colors.border,
     paddingVertical: 6,
   },
   kpiLbl: {
     fontSize: 9,
     fontWeight: '700',
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
   },
   kpiNum: {
     fontSize: 13,
     fontWeight: '800',
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   rankLadder: {
     flexDirection: 'row',
@@ -1159,7 +1165,7 @@ const demoStyles = StyleSheet.create({
     height: 28,
     borderRadius: 14,
     borderWidth: 1.5,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1169,14 +1175,14 @@ const demoStyles = StyleSheet.create({
   },
   rankArrow: {
     fontSize: 14,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
   },
 });
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemePalette) => StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: theme.colors.bg,
+    backgroundColor: colors.bg,
   },
   content: {
     padding: theme.spacing.lg,
@@ -1184,8 +1190,8 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing.xxl,
   },
   heroCard: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.borderActive,
+    backgroundColor: colors.surface,
+    borderColor: colors.borderActive,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
@@ -1198,19 +1204,19 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     ...theme.typography.label,
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   title: {
     fontSize: 20,
     fontWeight: '900',
-    color: theme.colors.text,
+    color: colors.text,
   },
   closeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.pill,
     paddingHorizontal: 10,
@@ -1219,7 +1225,7 @@ const styles = StyleSheet.create({
   closeBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: theme.colors.text,
+    color: colors.text,
   },
   pillarRow: {
     flexDirection: 'row',
@@ -1230,28 +1236,28 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surfaceElevated,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceElevated,
     alignItems: 'center',
   },
   pillarActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   pillarText: {
     fontSize: 11,
     fontWeight: '800',
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   pillarTextActive: {
-    color: theme.colors.bg,
+    color: colors.bg,
   },
   searchWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing.md,
@@ -1259,7 +1265,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    color: theme.colors.text,
+    color: colors.text,
     fontSize: 13,
     paddingVertical: 0,
   },
@@ -1269,8 +1275,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   quickChip: {
-    backgroundColor: theme.colors.primarySoft,
-    borderColor: theme.colors.borderActive,
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.borderActive,
     borderWidth: 1,
     borderRadius: theme.radius.pill,
     paddingHorizontal: 9,
@@ -1279,30 +1285,30 @@ const styles = StyleSheet.create({
   quickChipText: {
     ...theme.typography.mono,
     fontSize: 10,
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   catRow: {
     gap: 6,
   },
   catChip: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: colors.border,
     borderRadius: theme.radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 5,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: colors.surface,
   },
   catChipActive: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primarySoft,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
   },
   catChipText: {
     fontSize: 11,
     fontWeight: '700',
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   catChipTextActive: {
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   legendBar: {
     flexDirection: 'row',
@@ -1322,7 +1328,7 @@ const styles = StyleSheet.create({
   },
   legendText: {
     fontSize: 11,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontWeight: '600',
   },
   tourControls: {
@@ -1339,16 +1345,16 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: theme.colors.border,
+    backgroundColor: colors.border,
   },
   tourDotActive: {
     width: 22,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
   },
   toggleAllBtn: {
     borderWidth: 1,
-    borderColor: theme.colors.borderActive,
-    backgroundColor: theme.colors.primarySoft,
+    borderColor: colors.borderActive,
+    backgroundColor: colors.primarySoft,
     borderRadius: theme.radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -1356,11 +1362,11 @@ const styles = StyleSheet.create({
   toggleAllText: {
     fontSize: 11,
     fontWeight: '700',
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   visualCard: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.borderActive,
+    backgroundColor: colors.surface,
+    borderColor: colors.borderActive,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
@@ -1375,17 +1381,17 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 1.3,
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   visualTitle: {
     fontSize: 17,
     fontWeight: '900',
-    color: theme.colors.text,
+    color: colors.text,
   },
   visualSummary: {
     fontSize: 12,
     lineHeight: 17,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   flowGrid: {
     flexDirection: 'row',
@@ -1394,9 +1400,9 @@ const styles = StyleSheet.create({
   },
   flowNode: {
     width: '48%',
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: colors.border,
     borderLeftWidth: 3,
     borderRadius: theme.radius.sm,
     padding: 9,
@@ -1408,14 +1414,14 @@ const styles = StyleSheet.create({
   },
   flowCaption: {
     fontSize: 11,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   undoBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     backgroundColor: 'rgba(245, 184, 46, 0.1)',
-    borderColor: theme.colors.warning,
+    borderColor: colors.warning,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: 10,
@@ -1423,7 +1429,7 @@ const styles = StyleSheet.create({
   undoText: {
     flex: 1,
     fontSize: 12,
-    color: theme.colors.text,
+    color: colors.text,
   },
   cardFooter: {
     flexDirection: 'row',
@@ -1434,7 +1440,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: theme.radius.md,
     paddingHorizontal: 14,
     paddingVertical: 9,
@@ -1442,7 +1448,7 @@ const styles = StyleSheet.create({
   goBtnText: {
     fontSize: 12,
     fontWeight: '800',
-    color: theme.colors.bg,
+    color: colors.bg,
   },
   stepperRow: {
     flexDirection: 'row',
@@ -1453,8 +1459,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.borderActive,
+    backgroundColor: colors.surface,
+    borderColor: colors.borderActive,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     paddingHorizontal: 12,
@@ -1462,27 +1468,27 @@ const styles = StyleSheet.create({
   },
   stepBtnDisabled: {
     opacity: 0.4,
-    borderColor: theme.colors.border,
+    borderColor: colors.border,
   },
   stepBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: theme.colors.text,
+    color: colors.text,
   },
   stepCounter: {
     ...theme.typography.mono,
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   qaCard: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.md,
     gap: theme.spacing.sm,
   },
   qaCardOpen: {
-    borderColor: theme.colors.borderActive,
+    borderColor: colors.borderActive,
   },
   qaTopRow: {
     flexDirection: 'row',
@@ -1494,16 +1500,16 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     fontWeight: '800',
-    color: theme.colors.text,
+    color: colors.text,
   },
   quickAnswerPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: theme.colors.bg,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.bg,
+    borderColor: colors.border,
     borderWidth: 1,
-    borderLeftColor: theme.colors.primary,
+    borderLeftColor: colors.primary,
     borderLeftWidth: 3.5,
     borderRadius: theme.radius.sm,
     padding: 10,
@@ -1512,7 +1518,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontWeight: '600',
-    color: theme.colors.text,
+    color: colors.text,
   },
   qaBody: {
     gap: 8,
@@ -1520,7 +1526,7 @@ const styles = StyleSheet.create({
   },
   qaWhy: {
     fontSize: 12,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   qaStepRow: {
     flexDirection: 'row',
@@ -1531,19 +1537,19 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   qaStepNum: {
     fontSize: 11,
     fontWeight: '900',
-    color: theme.colors.bg,
+    color: colors.bg,
   },
   qaStepText: {
     flex: 1,
     fontSize: 12,
-    color: theme.colors.text,
+    color: colors.text,
   },
   glossaryGrid: {
     flexDirection: 'row',
@@ -1552,8 +1558,8 @@ const styles = StyleSheet.create({
   },
   glossaryTile: {
     width: '48%',
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: 12,
@@ -1561,16 +1567,16 @@ const styles = StyleSheet.create({
   },
   glossaryTerm: {
     ...theme.typography.mono,
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   glossaryMeaning: {
     fontSize: 11,
     lineHeight: 16,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   emptyCard: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.xl,
@@ -1578,6 +1584,6 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     ...theme.typography.body,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
   },
 });

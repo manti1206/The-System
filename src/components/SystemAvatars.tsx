@@ -8,8 +8,8 @@ import Svg, {
   Rect,
 } from 'react-native-svg';
 import { StyleSheet, View } from 'react-native';
+import { useTheme } from '../hooks';
 import type { ManualAvatarId } from '../lib';
-import { theme } from '../theme';
 
 interface SystemAvatarProps {
   avatar: ManualAvatarId;
@@ -183,6 +183,7 @@ function renderArtwork(avatar: ManualAvatarId) {
 }
 
 export function SystemAvatar({ avatar, size = 56 }: SystemAvatarProps) {
+  const { colors } = useTheme();
   const accent = ACCENT_BY_AVATAR[avatar];
 
   return (
@@ -193,6 +194,7 @@ export function SystemAvatar({ avatar, size = 56 }: SystemAvatarProps) {
           width: size,
           height: size,
           borderRadius: Math.round(size * 0.24),
+          backgroundColor: colors.bg,
           borderColor: accent,
         },
       ]}
@@ -206,7 +208,6 @@ export function SystemAvatar({ avatar, size = 56 }: SystemAvatarProps) {
 
 const styles = StyleSheet.create({
   frame: {
-    backgroundColor: theme.colors.bg,
     borderWidth: 1.2,
     alignItems: 'center',
     justifyContent: 'center',

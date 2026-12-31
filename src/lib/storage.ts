@@ -12,6 +12,7 @@ import type {
   PlayerRole,
   Quest,
   SystemSettings,
+  ThemeId,
   WeightEntry,
   WorkoutSession,
 } from './types';
@@ -66,6 +67,13 @@ const EQUIPMENT_PROFILES = new Set<EquipmentProfile>([
 
 const PLAYER_ROLES = new Set<PlayerRole>(['general', 'student']);
 const RANK_SET = new Set<HunterRank>(HUNTER_RANKS);
+const THEME_IDS = new Set<ThemeId>([
+  'cian',
+  'violeta',
+  'rojo',
+  'dorado',
+  'esmeralda',
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -149,6 +157,7 @@ export function createInitialSystemState(
       penaltiesEnabled: false,
       restTimerSeconds: 90,
       hapticsEnabled: true,
+      themeId: 'cian',
     },
     quests: dailyPlan.quests,
     dailyQuestDate: todayIso,
@@ -390,6 +399,11 @@ export function parseAndValidateSystemBackup(
         typeof rawSettings.hapticsEnabled === 'boolean'
           ? rawSettings.hapticsEnabled
           : true,
+      themeId:
+        typeof rawSettings.themeId === 'string' &&
+        THEME_IDS.has(rawSettings.themeId as ThemeId)
+          ? (rawSettings.themeId as ThemeId)
+          : 'cian',
     },
     quests: candidate.quests as Quest[],
     dailyQuestDate:

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { triggerLightHaptic, triggerSuccessHaptic } from '../hooks';
+import { triggerLightHaptic, triggerSuccessHaptic, useTheme } from '../hooks';
 import {
   SHOP_CATALOG,
   canChallengeBoss,
@@ -11,7 +11,7 @@ import {
   isBossFightReadyToComplete,
   type SystemState,
 } from '../lib';
-import { theme } from '../theme';
+import { theme, type ThemePalette } from '../theme';
 
 interface ShopAndGatesScreenProps {
   state: SystemState;
@@ -32,6 +32,9 @@ export function ShopAndGatesScreen({
   onStartBoss,
   onClaimBossVictory,
 }: ShopAndGatesScreenProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [tab, setTab] = useState<SubTab>('shop');
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -95,7 +98,7 @@ export function ShopAndGatesScreen({
           <Ionicons
             name="bag-handle-outline"
             size={16}
-            color={tab === 'shop' ? theme.colors.bg : theme.colors.textSecondary}
+            color={tab === 'shop' ? colors.bg : colors.textSecondary}
           />
           <Text
             style={[
@@ -114,7 +117,7 @@ export function ShopAndGatesScreen({
           <Ionicons
             name="skull-outline"
             size={16}
-            color={tab === 'gates' ? theme.colors.bg : theme.colors.textSecondary}
+            color={tab === 'gates' ? colors.bg : colors.textSecondary}
           />
           <Text
             style={[
@@ -191,7 +194,7 @@ export function ShopAndGatesScreen({
                       <Text
                         style={[
                           styles.actionBtnText,
-                          item.equipped && { color: theme.colors.success },
+                          item.equipped && { color: colors.success },
                         ]}
                       >
                         {item.equipped ? 'Equipado' : 'Equipar'}
@@ -218,7 +221,7 @@ export function ShopAndGatesScreen({
                     <Text style={styles.itemName}>
                       {item.name}{' '}
                       <Text
-                        style={{ color: theme.colors.ranks[item.requiredRank] }}
+                        style={{ color: colors.ranks[item.requiredRank] }}
                       >
                         [Rango {item.requiredRank}]
                       </Text>
@@ -254,15 +257,15 @@ export function ShopAndGatesScreen({
           {gates.map((gate) => {
             const isActive = state.activeBossFight?.bossId === gate.id;
             const challengeable = canChallengeBoss(gate, state.player);
-            const rankColor = theme.colors.ranks[gate.rank];
+            const rankColor = colors.ranks[gate.rank];
 
             return (
               <View
                 key={gate.id}
                 style={[
                   styles.bossCard,
-                  { borderColor: isActive ? theme.colors.danger : theme.colors.border },
-                  gate.defeated && { borderColor: theme.colors.gold },
+                  { borderColor: isActive ? colors.danger : colors.border },
+                  gate.defeated && { borderColor: colors.gold },
                 ]}
               >
                 <View style={styles.rowBetween}>
@@ -285,7 +288,7 @@ export function ShopAndGatesScreen({
                     key={req.id}
                     style={[
                       styles.reqText,
-                      { color: req.met ? theme.colors.success : theme.colors.textMuted },
+                      { color: req.met ? colors.success : colors.textMuted },
                     ]}
                   >
                     {req.met ? '✓' : '○'} {req.label}
@@ -357,10 +360,10 @@ export function ShopAndGatesScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemePalette) => StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: theme.colors.bg,
+    backgroundColor: colors.bg,
   },
   content: {
     padding: theme.spacing.lg,
@@ -380,36 +383,36 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   segmentActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   segmentText: {
     fontSize: 12,
     fontWeight: '800',
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   segmentTextActive: {
-    color: theme.colors.bg,
+    color: colors.bg,
   },
   feedbackBox: {
     backgroundColor: 'rgba(34, 229, 139, 0.12)',
-    borderColor: theme.colors.success,
+    borderColor: colors.success,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: theme.spacing.sm,
   },
   feedbackText: {
     ...theme.typography.body,
-    color: theme.colors.success,
+    color: colors.success,
     textAlign: 'center',
   },
   card: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
@@ -422,11 +425,11 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     ...theme.typography.heading,
-    color: theme.colors.text,
+    color: colors.text,
   },
   goldText: {
     ...theme.typography.mono,
-    color: theme.colors.gold,
+    color: colors.gold,
   },
   buffRow: {
     flexDirection: 'row',
@@ -435,30 +438,30 @@ const styles = StyleSheet.create({
   },
   buffChip: {
     ...theme.typography.mono,
-    color: theme.colors.primary,
-    backgroundColor: theme.colors.primarySoft,
-    borderColor: theme.colors.borderActive,
+    color: colors.primary,
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.borderActive,
     borderWidth: 1,
     borderRadius: theme.radius.pill,
     paddingHorizontal: theme.spacing.sm,
     paddingVertical: 4,
   },
   buffShield: {
-    color: theme.colors.gold,
-    borderColor: theme.colors.gold,
+    color: colors.gold,
+    borderColor: colors.gold,
     backgroundColor: 'rgba(244, 197, 66, 0.12)',
   },
   mutedText: {
     ...theme.typography.body,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
   },
   itemRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: theme.spacing.md,
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
@@ -470,19 +473,19 @@ const styles = StyleSheet.create({
   itemName: {
     fontSize: 14,
     fontWeight: '700',
-    color: theme.colors.text,
+    color: colors.text,
   },
   itemDesc: {
     fontSize: 12,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   priceText: {
     ...theme.typography.mono,
-    color: theme.colors.gold,
+    color: colors.gold,
     marginTop: 2,
   },
   actionBtn: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: theme.radius.sm,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: 8,
@@ -491,11 +494,11 @@ const styles = StyleSheet.create({
   },
   equippedBtn: {
     backgroundColor: 'rgba(34, 229, 139, 0.12)',
-    borderColor: theme.colors.success,
+    borderColor: colors.success,
     borderWidth: 1,
   },
   actionBtnDisabled: {
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderColor: '#2a3c6e',
     borderWidth: 1,
     opacity: 1,
@@ -503,13 +506,13 @@ const styles = StyleSheet.create({
   actionBtnText: {
     fontSize: 12,
     fontWeight: '800',
-    color: theme.colors.bg,
+    color: colors.bg,
   },
   actionBtnTextDisabled: {
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   bossCard: {
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
@@ -520,25 +523,25 @@ const styles = StyleSheet.create({
   },
   defeatedTag: {
     ...theme.typography.label,
-    color: theme.colors.gold,
+    color: colors.gold,
   },
   activeTag: {
     ...theme.typography.label,
-    color: theme.colors.danger,
+    color: colors.danger,
   },
   bossName: {
     fontSize: 17,
     fontWeight: '800',
-    color: theme.colors.text,
+    color: colors.text,
   },
   bossEpithet: {
     fontSize: 12,
     fontStyle: 'italic',
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   subLabel: {
     ...theme.typography.label,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     marginTop: 4,
   },
   reqText: {
@@ -546,26 +549,26 @@ const styles = StyleSheet.create({
   },
   taskLabel: {
     fontSize: 12,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   taskProgress: {
     ...theme.typography.mono,
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   rewardLine: {
     fontSize: 11,
-    color: theme.colors.gold,
+    color: colors.gold,
     marginTop: 4,
   },
   challengeBtn: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: theme.radius.md,
     paddingVertical: 10,
     alignItems: 'center',
     marginTop: 4,
   },
   victoryBtn: {
-    backgroundColor: theme.colors.gold,
+    backgroundColor: colors.gold,
     borderRadius: theme.radius.md,
     paddingVertical: 10,
     alignItems: 'center',
@@ -574,6 +577,6 @@ const styles = StyleSheet.create({
   victoryBtnText: {
     fontSize: 12,
     fontWeight: '800',
-    color: theme.colors.bg,
+    color: colors.bg,
   },
 });

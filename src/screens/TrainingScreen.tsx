@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { triggerLightHaptic, triggerSuccessHaptic, triggerWarningHaptic } from '../hooks';
+import { triggerLightHaptic, triggerSuccessHaptic, triggerWarningHaptic, useTheme } from '../hooks';
 import {
   analyzeTrainingStalls,
   calculateCalorieTarget,
@@ -22,7 +22,7 @@ import {
   type SystemState,
   type TrainingGoal,
 } from '../lib';
-import { theme } from '../theme';
+import { theme, type ThemePalette } from '../theme';
 
 interface TrainingScreenProps {
   state: SystemState;
@@ -61,6 +61,9 @@ export function TrainingScreen({
   onAddWeightLog,
   onOpenCalendar,
 }: TrainingScreenProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const equipmentExercises = useMemo(
     () => getExercisesForEquipment(state.player.equipmentProfile),
     [state.player.equipmentProfile],
@@ -248,7 +251,7 @@ export function TrainingScreen({
           <Ionicons
             name="swap-horizontal-outline"
             size={16}
-            color={theme.colors.primary}
+            color={colors.primary}
           />
           <Text style={styles.swapBtnText}>Alternar ejercicio compatible</Text>
         </Pressable>
@@ -286,14 +289,14 @@ export function TrainingScreen({
             value={isDeload}
             onValueChange={setIsDeload}
             trackColor={{
-              false: theme.colors.surfaceElevated,
-              true: theme.colors.primary,
+              false: colors.surfaceElevated,
+              true: colors.primary,
             }}
           />
         </View>
 
         <Pressable style={styles.primaryBtn} onPress={handleLogSet}>
-          <Ionicons name="add-circle-outline" size={18} color={theme.colors.bg} />
+          <Ionicons name="add-circle-outline" size={18} color={colors.bg} />
           <Text style={styles.primaryBtnText}>Registrar serie</Text>
         </Pressable>
 
@@ -367,7 +370,7 @@ export function TrainingScreen({
                 <Ionicons
                   name="alert-circle-outline"
                   size={18}
-                  color={theme.colors.warning}
+                  color={colors.warning}
                 />
                 <Text style={styles.warningText}>
                   Sugerencia: activa una descarga temprana (2+ ejercicios estancados).
@@ -498,7 +501,7 @@ export function TrainingScreen({
           </View>
           <View style={styles.metricBox}>
             <Text style={styles.metricLabel}>OBJETIVO</Text>
-            <Text style={[styles.metricValue, { color: theme.colors.primary }]}>
+            <Text style={[styles.metricValue, { color: colors.primary }]}>
               {bioSummary.targetCalories}
             </Text>
             <Text style={styles.metricSub}>
@@ -521,10 +524,10 @@ export function TrainingScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemePalette) => StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: theme.colors.bg,
+    backgroundColor: colors.bg,
   },
   content: {
     padding: theme.spacing.lg,
@@ -532,8 +535,8 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing.xxl,
   },
   card: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
@@ -546,19 +549,19 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     ...theme.typography.heading,
-    color: theme.colors.text,
+    color: colors.text,
   },
   badgeText: {
     ...theme.typography.mono,
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   label: {
     ...theme.typography.label,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
   },
   bodyText: {
     ...theme.typography.body,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   exRow: {
     gap: theme.spacing.xs,
@@ -570,22 +573,22 @@ const styles = StyleSheet.create({
   },
   chip: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: colors.border,
     borderRadius: theme.radius.sm,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: 6,
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
   },
   chipActive: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primarySoft,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
   },
   chipText: {
     ...theme.typography.mono,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   chipTextActive: {
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   swapBtn: {
     flexDirection: 'row',
@@ -593,15 +596,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: theme.spacing.xs,
     borderWidth: 1,
-    borderColor: theme.colors.borderActive,
+    borderColor: colors.borderActive,
     borderRadius: theme.radius.md,
     paddingVertical: 8,
-    backgroundColor: theme.colors.primarySoft,
+    backgroundColor: colors.primarySoft,
   },
   swapBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   inputRow: {
     flexDirection: 'row',
@@ -612,19 +615,19 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   input: {
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: 8,
-    color: theme.colors.text,
+    color: colors.text,
     fontSize: 14,
   },
   e1rmBox: {
     minWidth: 78,
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     alignItems: 'center',
@@ -633,7 +636,7 @@ const styles = StyleSheet.create({
   },
   e1rmValue: {
     ...theme.typography.mono,
-    color: theme.colors.primary,
+    color: colors.primary,
     marginTop: 2,
   },
   primaryBtn: {
@@ -641,36 +644,36 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: theme.spacing.xs,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: theme.radius.md,
     paddingVertical: 10,
   },
   primaryBtnText: {
     fontSize: 14,
     fontWeight: '800',
-    color: theme.colors.bg,
+    color: colors.bg,
   },
   secondaryBtn: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: colors.border,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing.lg,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
   },
   secondaryBtnFull: {
     borderWidth: 1,
-    borderColor: theme.colors.borderActive,
+    borderColor: colors.borderActive,
     borderRadius: theme.radius.md,
     paddingVertical: 10,
     alignItems: 'center',
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
   },
   secondaryBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: theme.colors.text,
+    color: colors.text,
   },
   btnRow: {
     flexDirection: 'row',
@@ -680,27 +683,27 @@ const styles = StyleSheet.create({
     fontSize: 42,
     fontWeight: '900',
     letterSpacing: 3,
-    color: theme.colors.primary,
+    color: colors.primary,
     textAlign: 'center',
   },
   feedback: {
     ...theme.typography.body,
-    color: theme.colors.success,
+    color: colors.success,
   },
   mutedText: {
     ...theme.typography.body,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
   },
   successText: {
     ...theme.typography.body,
-    color: theme.colors.success,
+    color: colors.success,
   },
   warningBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
     backgroundColor: 'rgba(245, 184, 46, 0.14)',
-    borderColor: theme.colors.warning,
+    borderColor: colors.warning,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: theme.spacing.sm,
@@ -708,12 +711,12 @@ const styles = StyleSheet.create({
   warningText: {
     flex: 1,
     fontSize: 12,
-    color: theme.colors.warning,
+    color: colors.warning,
     fontWeight: '600',
   },
   stallItem: {
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: theme.spacing.sm,
@@ -721,11 +724,11 @@ const styles = StyleSheet.create({
   stallName: {
     fontSize: 14,
     fontWeight: '700',
-    color: theme.colors.text,
+    color: colors.text,
   },
   stallReason: {
     fontSize: 12,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   metricsGrid: {
     flexDirection: 'row',
@@ -734,8 +737,8 @@ const styles = StyleSheet.create({
   },
   metricBox: {
     width: '48%',
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
@@ -743,17 +746,17 @@ const styles = StyleSheet.create({
   },
   metricLabel: {
     ...theme.typography.label,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
   },
   metricValue: {
     fontSize: 22,
     fontWeight: '800',
-    color: theme.colors.text,
+    color: colors.text,
     marginTop: 2,
   },
   metricSub: {
     fontSize: 11,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
   },
 });

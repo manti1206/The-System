@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
+import { useMemo, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { triggerLightHaptic, triggerSuccessHaptic } from '../hooks';
+import { triggerLightHaptic, triggerSuccessHaptic, useTheme } from '../hooks';
 import type { SystemState } from '../lib';
-import { theme } from '../theme';
+import { theme, type ThemePalette } from '../theme';
 
 interface FocusScreenProps {
   state: SystemState;
@@ -13,6 +13,9 @@ interface FocusScreenProps {
 const PRESETS = [15, 25, 45, 60] as const;
 
 export function FocusScreen({ state, onCompleteSession }: FocusScreenProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [selectedMinutes, setSelectedMinutes] = useState<number>(25);
   const [remainingSeconds, setRemainingSeconds] = useState(25 * 60);
   const [running, setRunning] = useState(false);
@@ -114,7 +117,7 @@ export function FocusScreen({ state, onCompleteSession }: FocusScreenProps) {
             <Ionicons
               name={running ? 'pause' : 'play'}
               size={18}
-              color={theme.colors.bg}
+              color={colors.bg}
             />
             <Text style={styles.primaryBtnText}>
               {running ? 'Pausar' : 'Iniciar'}
@@ -135,7 +138,7 @@ export function FocusScreen({ state, onCompleteSession }: FocusScreenProps) {
           <Ionicons
             name="checkmark-done-outline"
             size={18}
-            color={theme.colors.primary}
+            color={colors.primary}
           />
           <Text style={styles.finishBtnText}>
             Registrar sesión completada ({selectedMinutes} min)
@@ -153,7 +156,7 @@ export function FocusScreen({ state, onCompleteSession }: FocusScreenProps) {
         </View>
         <View style={styles.rowBetween}>
           <Text style={styles.label}>Monedas</Text>
-          <Text style={[styles.value, { color: theme.colors.gold }]}>
+          <Text style={[styles.value, { color: colors.gold }]}>
             +{estGold}
           </Text>
         </View>
@@ -205,10 +208,10 @@ export function FocusScreen({ state, onCompleteSession }: FocusScreenProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemePalette) => StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: theme.colors.bg,
+    backgroundColor: colors.bg,
   },
   content: {
     padding: theme.spacing.lg,
@@ -216,8 +219,8 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing.xxl,
   },
   heroCard: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.borderActive,
+    backgroundColor: colors.surface,
+    borderColor: colors.borderActive,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.xl,
@@ -226,26 +229,26 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     ...theme.typography.label,
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   clock: {
     fontSize: 56,
     fontWeight: '900',
     letterSpacing: 4,
-    color: theme.colors.text,
+    color: colors.text,
   },
   barTrack: {
     width: '100%',
     height: 8,
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: theme.radius.pill,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: colors.border,
   },
   barFill: {
     height: '100%',
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
   },
   chipRow: {
     flexDirection: 'row',
@@ -255,22 +258,22 @@ const styles = StyleSheet.create({
   },
   chip: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: colors.border,
     borderRadius: theme.radius.sm,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: 6,
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
   },
   chipActive: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primarySoft,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
   },
   chipText: {
     ...theme.typography.mono,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   chipTextActive: {
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   btnRow: {
     flexDirection: 'row',
@@ -282,28 +285,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: theme.spacing.xs,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: theme.radius.md,
     paddingVertical: 12,
   },
   primaryBtnText: {
     fontSize: 14,
     fontWeight: '800',
-    color: theme.colors.bg,
+    color: colors.bg,
   },
   secondaryBtn: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: colors.border,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing.lg,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
   },
   secondaryBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: theme.colors.text,
+    color: colors.text,
   },
   finishBtn: {
     width: '100%',
@@ -312,24 +315,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: theme.spacing.xs,
     borderWidth: 1,
-    borderColor: theme.colors.borderActive,
+    borderColor: colors.borderActive,
     borderRadius: theme.radius.md,
     paddingVertical: 10,
-    backgroundColor: theme.colors.primarySoft,
+    backgroundColor: colors.primarySoft,
   },
   finishBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   feedback: {
     ...theme.typography.body,
-    color: theme.colors.success,
+    color: colors.success,
     textAlign: 'center',
   },
   card: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
@@ -337,7 +340,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     ...theme.typography.heading,
-    color: theme.colors.text,
+    color: colors.text,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -346,19 +349,19 @@ const styles = StyleSheet.create({
   },
   label: {
     ...theme.typography.body,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   value: {
     ...theme.typography.mono,
-    color: theme.colors.text,
+    color: colors.text,
   },
   totalText: {
     ...theme.typography.mono,
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   emptyText: {
     ...theme.typography.body,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     textAlign: 'center',
   },
   historyRow: {
@@ -366,20 +369,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
+    borderBottomColor: colors.border,
     paddingBottom: theme.spacing.sm,
   },
   historyMins: {
     fontSize: 14,
     fontWeight: '700',
-    color: theme.colors.text,
+    color: colors.text,
   },
   historyDate: {
     fontSize: 11,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
   },
   historyReward: {
     ...theme.typography.mono,
-    color: theme.colors.gold,
+    color: colors.gold,
   },
 });

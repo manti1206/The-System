@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { triggerLightHaptic, triggerSuccessHaptic, triggerWarningHaptic } from '../hooks';
+import { triggerLightHaptic, triggerSuccessHaptic, triggerWarningHaptic, useTheme } from '../hooks';
 import {
   buildMonthGrid,
   estimateE1RM,
@@ -24,7 +24,7 @@ import {
   type EditWorkoutSetInput,
   type SystemState,
 } from '../lib';
-import { theme } from '../theme';
+import { theme, type ThemePalette } from '../theme';
 
 interface CalendarScreenProps {
   state: SystemState;
@@ -60,6 +60,9 @@ export function CalendarScreen({
   onEditFocus,
   onDeleteEntry,
 }: CalendarScreenProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const todayIso = getTodayIsoDate();
   const [viewYear, setViewYear] = useState(Number(todayIso.slice(0, 4)));
   const [viewMonth, setViewMonth] = useState(Number(todayIso.slice(5, 7)) - 1);
@@ -178,7 +181,7 @@ export function CalendarScreen({
             <Text style={styles.todayBtnText}>Hoy</Text>
           </Pressable>
           <Pressable style={styles.closeBtn} onPress={onClose}>
-            <Ionicons name="close" size={16} color={theme.colors.text} />
+            <Ionicons name="close" size={16} color={colors.text} />
             <Text style={styles.closeBtnText}>Volver</Text>
           </Pressable>
         </View>
@@ -186,13 +189,13 @@ export function CalendarScreen({
         {/* Month Navigation */}
         <View style={styles.monthNav}>
           <Pressable style={styles.arrowBtn} onPress={() => changeMonth(-1)}>
-            <Ionicons name="chevron-back" size={18} color={theme.colors.primary} />
+            <Ionicons name="chevron-back" size={18} color={colors.primary} />
           </Pressable>
           <Text style={styles.monthLabel}>
             {MONTHS[viewMonth]} {viewYear}
           </Text>
           <Pressable style={styles.arrowBtn} onPress={() => changeMonth(1)}>
-            <Ionicons name="chevron-forward" size={18} color={theme.colors.primary} />
+            <Ionicons name="chevron-forward" size={18} color={colors.primary} />
           </Pressable>
         </View>
 
@@ -235,7 +238,7 @@ export function CalendarScreen({
                 <Text
                   style={[
                     styles.dayNum,
-                    selected && { color: theme.colors.bg, fontWeight: '900' },
+                    selected && { color: colors.bg, fontWeight: '900' },
                   ]}
                 >
                   {cell.day}
@@ -316,7 +319,7 @@ export function CalendarScreen({
 
         {daySummary.penaltyActiveOnDay ? (
           <View style={styles.penaltyBox}>
-            <Ionicons name="warning-outline" size={16} color={theme.colors.danger} />
+            <Ionicons name="warning-outline" size={16} color={colors.danger} />
             <Text style={styles.penaltyText}>
               Penalización activada este día ({state.penalty.tasksCompleted}/
               {state.penalty.tasksRequired} tareas).
@@ -378,7 +381,7 @@ export function CalendarScreen({
                               setEditingSet({ ...editingSet, weight: val })
                             }
                             placeholder="kg"
-                            placeholderTextColor={theme.colors.textMuted}
+                            placeholderTextColor={colors.textMuted}
                           />
                           <TextInput
                             style={styles.inlineInput}
@@ -388,7 +391,7 @@ export function CalendarScreen({
                               setEditingSet({ ...editingSet, reps: val })
                             }
                             placeholder="reps"
-                            placeholderTextColor={theme.colors.textMuted}
+                            placeholderTextColor={colors.textMuted}
                           />
                           <Pressable
                             style={styles.saveMiniBtn}
@@ -618,7 +621,7 @@ export function CalendarScreen({
               style={[styles.inlineInput, { flex: 1 }]}
               keyboardType="decimal-pad"
               placeholder="Ej. 71.5"
-              placeholderTextColor={theme.colors.textMuted}
+              placeholderTextColor={colors.textMuted}
               value={editingWeight}
               onChangeText={setEditingWeight}
             />
@@ -701,7 +704,7 @@ export function CalendarScreen({
               )
             }
           >
-            <Ionicons name="add-circle-outline" size={16} color={theme.colors.primary} />
+            <Ionicons name="add-circle-outline" size={16} color={colors.primary} />
             <Text style={styles.addWeightText}>
               Agregar peso en este día
             </Text>
@@ -745,7 +748,7 @@ export function CalendarScreen({
               value={moveDateInput}
               onChangeText={setMoveDateInput}
               placeholder="YYYY-MM-DD"
-              placeholderTextColor={theme.colors.textMuted}
+              placeholderTextColor={colors.textMuted}
             />
             {!isValidIsoDate(moveDateInput.trim()) ? (
               <Text style={styles.invalidText}>
@@ -777,10 +780,10 @@ export function CalendarScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemePalette) => StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: theme.colors.bg,
+    backgroundColor: colors.bg,
   },
   content: {
     padding: theme.spacing.lg,
@@ -788,8 +791,8 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing.xxl,
   },
   headerCard: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.borderActive,
+    backgroundColor: colors.surface,
+    borderColor: colors.borderActive,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
@@ -803,16 +806,16 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     ...theme.typography.label,
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   title: {
     fontSize: 20,
     fontWeight: '900',
-    color: theme.colors.text,
+    color: colors.text,
   },
   todayBtn: {
-    backgroundColor: theme.colors.primarySoft,
-    borderColor: theme.colors.borderActive,
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.borderActive,
     borderWidth: 1,
     borderRadius: theme.radius.pill,
     paddingHorizontal: 10,
@@ -821,14 +824,14 @@ const styles = StyleSheet.create({
   todayBtnText: {
     fontSize: 11,
     fontWeight: '800',
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   closeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.pill,
     paddingHorizontal: 10,
@@ -837,7 +840,7 @@ const styles = StyleSheet.create({
   closeBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: theme.colors.text,
+    color: colors.text,
   },
   monthNav: {
     flexDirection: 'row',
@@ -850,15 +853,15 @@ const styles = StyleSheet.create({
     height: 34,
     borderRadius: 17,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surfaceElevated,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
   monthLabel: {
     fontSize: 15,
     fontWeight: '800',
-    color: theme.colors.text,
+    color: colors.text,
   },
   weekRow: {
     flexDirection: 'row',
@@ -868,7 +871,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 10,
     fontWeight: '700',
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     paddingBottom: 4,
   },
   grid: {
@@ -889,15 +892,15 @@ const styles = StyleSheet.create({
   },
   dayCellToday: {
     borderWidth: 1,
-    borderColor: theme.colors.primary,
+    borderColor: colors.primary,
   },
   dayCellSelected: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
   },
   dayNum: {
     fontSize: 12,
     fontWeight: '700',
-    color: theme.colors.text,
+    color: colors.text,
   },
   dotRow: {
     flexDirection: 'row',
@@ -915,7 +918,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
+    borderTopColor: colors.border,
   },
   legendItem: {
     flexDirection: 'row',
@@ -924,11 +927,11 @@ const styles = StyleSheet.create({
   },
   legendTxt: {
     fontSize: 10,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   feedbackBox: {
-    backgroundColor: theme.colors.primarySoft,
-    borderColor: theme.colors.primary,
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primary,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: 10,
@@ -936,12 +939,12 @@ const styles = StyleSheet.create({
   feedbackText: {
     fontSize: 12,
     fontWeight: '700',
-    color: theme.colors.primary,
+    color: colors.primary,
     textAlign: 'center',
   },
   card: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
@@ -949,30 +952,30 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     ...theme.typography.heading,
-    color: theme.colors.text,
+    color: colors.text,
   },
   countBadge: {
     ...theme.typography.mono,
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   derivedRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: colors.surfaceElevated,
     borderRadius: theme.radius.sm,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
   derivedText: {
     fontSize: 11,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   penaltyBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     backgroundColor: 'rgba(255, 69, 96, 0.14)',
-    borderColor: theme.colors.danger,
+    borderColor: colors.danger,
     borderWidth: 1,
     borderRadius: theme.radius.sm,
     padding: 8,
@@ -980,11 +983,11 @@ const styles = StyleSheet.create({
   penaltyText: {
     flex: 1,
     fontSize: 12,
-    color: theme.colors.danger,
+    color: colors.danger,
   },
   groupTitle: {
     ...theme.typography.label,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     marginTop: 8,
   },
   subGroup: {
@@ -998,11 +1001,11 @@ const styles = StyleSheet.create({
   subTitle: {
     fontSize: 12,
     fontWeight: '800',
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   entryCard: {
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: 10,
@@ -1014,11 +1017,11 @@ const styles = StyleSheet.create({
   entryTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: theme.colors.text,
+    color: colors.text,
   },
   entryMeta: {
     fontSize: 11,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   miniActions: {
     flexDirection: 'row',
@@ -1026,8 +1029,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   miniBtn: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.borderActive,
+    backgroundColor: colors.surface,
+    borderColor: colors.borderActive,
     borderWidth: 1,
     borderRadius: theme.radius.sm,
     paddingHorizontal: 9,
@@ -1036,23 +1039,23 @@ const styles = StyleSheet.create({
   miniBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   miniBtnDanger: {
     backgroundColor: 'rgba(255, 69, 96, 0.1)',
-    borderColor: theme.colors.danger,
+    borderColor: colors.danger,
     borderWidth: 1,
     borderRadius: theme.radius.sm,
     paddingHorizontal: 9,
     paddingVertical: 5,
   },
   miniBtnDangerArmed: {
-    backgroundColor: theme.colors.danger,
+    backgroundColor: colors.danger,
   },
   miniBtnDangerText: {
     fontSize: 11,
     fontWeight: '700',
-    color: theme.colors.text,
+    color: colors.text,
   },
   inlineEditRow: {
     flexDirection: 'row',
@@ -1061,17 +1064,17 @@ const styles = StyleSheet.create({
   },
   inlineInput: {
     width: 68,
-    backgroundColor: theme.colors.bg,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.bg,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.sm,
     paddingHorizontal: 8,
     paddingVertical: 5,
-    color: theme.colors.text,
+    color: colors.text,
     fontSize: 12,
   },
   saveMiniBtn: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: theme.radius.sm,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -1079,11 +1082,11 @@ const styles = StyleSheet.create({
   saveMiniText: {
     fontSize: 11,
     fontWeight: '800',
-    color: theme.colors.bg,
+    color: colors.bg,
   },
   emptyText: {
     fontSize: 12,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
   },
   addWeightBtn: {
     flexDirection: 'row',
@@ -1091,15 +1094,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     borderWidth: 1,
-    borderColor: theme.colors.borderActive,
-    backgroundColor: theme.colors.primarySoft,
+    borderColor: colors.borderActive,
+    backgroundColor: colors.primarySoft,
     borderRadius: theme.radius.md,
     paddingVertical: 9,
   },
   addWeightText: {
     fontSize: 12,
     fontWeight: '700',
-    color: theme.colors.primary,
+    color: colors.primary,
   },
   modalBackdrop: {
     flex: 1,
@@ -1108,8 +1111,8 @@ const styles = StyleSheet.create({
     padding: theme.spacing.xl,
   },
   modalCard: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.primary,
+    backgroundColor: colors.surface,
+    borderColor: colors.primary,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.xl,
@@ -1118,25 +1121,25 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: theme.colors.text,
+    color: colors.text,
   },
   quickMoveRow: {
     flexDirection: 'row',
     gap: 8,
   },
   modalInput: {
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.border,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    color: theme.colors.text,
+    color: colors.text,
     fontSize: 14,
   },
   invalidText: {
     fontSize: 11,
-    color: theme.colors.danger,
+    color: colors.danger,
   },
   modalActions: {
     flexDirection: 'row',
@@ -1146,7 +1149,7 @@ const styles = StyleSheet.create({
   modalCancelBtn: {
     flex: 1,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: colors.border,
     borderRadius: theme.radius.md,
     paddingVertical: 10,
     alignItems: 'center',
@@ -1154,11 +1157,11 @@ const styles = StyleSheet.create({
   modalCancelText: {
     fontSize: 13,
     fontWeight: '700',
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   modalConfirmBtn: {
     flex: 1,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: colors.primary,
     borderRadius: theme.radius.md,
     paddingVertical: 10,
     alignItems: 'center',
@@ -1166,6 +1169,6 @@ const styles = StyleSheet.create({
   modalConfirmText: {
     fontSize: 13,
     fontWeight: '800',
-    color: theme.colors.bg,
+    color: colors.bg,
   },
 });

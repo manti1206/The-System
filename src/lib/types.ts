@@ -187,10 +187,13 @@ export interface WeightEntry {
   weightKg: number;
 }
 
+export type ThemeId = 'cian' | 'violeta' | 'rojo' | 'dorado' | 'esmeralda';
+
 export interface SystemSettings {
   penaltiesEnabled: boolean;
   restTimerSeconds: number;
   hapticsEnabled: boolean;
+  themeId: ThemeId;
 }
 
 export interface PenaltyState {
