@@ -4,8 +4,10 @@ import type {
   BiometricsProfile,
   DailyDayType,
   EquipmentProfile,
+  FitnessLevel,
   FocusSession,
   HunterRank,
+  InjuryArea,
   InventoryItem,
   PenaltyState,
   PlayerProfile,
@@ -13,6 +15,7 @@ import type {
   Quest,
   SystemSettings,
   ThemeId,
+  WeekdayIndex,
   WeightEntry,
   WorkoutSession,
 } from './types';
@@ -33,6 +36,8 @@ export interface SystemState {
   quests: Quest[];
   dailyQuestDate: string;
   dailyDayType: DailyDayType;
+  dailyQuestVariant: number;
+  voluntaryRestDates: string[];
   penalty: PenaltyState;
   streakShieldUsedWeek: string | null;
   workouts: WorkoutSession[];
@@ -67,6 +72,17 @@ const EQUIPMENT_PROFILES = new Set<EquipmentProfile>([
 
 const PLAYER_ROLES = new Set<PlayerRole>(['general', 'student']);
 const RANK_SET = new Set<HunterRank>(HUNTER_RANKS);
+const INJURY_AREAS = new Set<InjuryArea>([
+  'rodillas',
+  'espalda_baja',
+  'hombros',
+  'impacto',
+]);
+const FITNESS_LEVELS = new Set<FitnessLevel>([
+  'beginner',
+  'intermediate',
+  'advanced',
+]);
 const THEME_IDS = new Set<ThemeId>([
   'cian',
   'violeta',
@@ -152,16 +168,23 @@ export function createInitialSystemState(
         activityFactor: 1.55,
         goal: 'recomp',
       },
+      injuries: [],
+      fitnessLevel: 'beginner',
+      onboardingCompleted: false,
+      goalTargetDate: undefined,
     },
     settings: {
       penaltiesEnabled: false,
       restTimerSeconds: 90,
       hapticsEnabled: true,
       themeId: 'cian',
+      trainingDays: undefined,
     },
     quests: dailyPlan.quests,
     dailyQuestDate: todayIso,
     dailyDayType: dailyPlan.dayType,
+    dailyQuestVariant: 0,
+    voluntaryRestDates: [],
     penalty: {
       active: false,
       tasksCompleted: 0,
@@ -228,10 +251,60 @@ function validateBiometrics(raw: unknown): BiometricsProfile | undefined {
     age: raw.age,
     heightCm: raw.heightCm,
     weightKg: raw.weightKg,
+    targetWeightKg:
+      isFiniteNumber(raw.targetWeightKg) && raw.targetWeightKg > 0
+        ? raw.targetWeightKg
+        : undefined,
     waistCm: isFiniteNumber(raw.waistCm) ? raw.waistCm : undefined,
     activityFactor: raw.activityFactor,
     goal,
   };
+}
+
+function normalizeTrainingDays(raw: unknown): WeekdayIndex[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const unique = new Set<WeekdayIndex>();
+  for (const item of raw) {
+    if (
+      typeof item === 'number' &&
+      Number.isInteger(item) &&
+      item >= 0 &&
+      item <= 6
+    ) {
+      unique.add(item as WeekdayIndex);
+    }
+  }
+  if (unique.size === 0) return undefined;
+  return Array.from(unique).sort((a, b) => a - b);
+}
+
+function normalizeIsoDateList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const unique = new Set<string>();
+  for (const item of raw) {
+    if (typeof item === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item)) {
+      unique.add(item);
+    }
+  }
+  return Array.from(unique).sort();
+}
+
+function normalizeInjuries(raw: unknown): InjuryArea[] {
+  if (!Array.isArray(raw)) return [];
+  const unique = new Set<InjuryArea>();
+  for (const item of raw) {
+    if (typeof item === 'string' && INJURY_AREAS.has(item as InjuryArea)) {
+      unique.add(item as InjuryArea);
+    }
+  }
+  return Array.from(unique);
+}
+
+function normalizeFitnessLevel(raw: unknown): FitnessLevel {
+  if (typeof raw === 'string' && FITNESS_LEVELS.has(raw as FitnessLevel)) {
+    return raw as FitnessLevel;
+  }
+  return 'beginner';
 }
 
 export function parseAndValidateSystemBackup(
@@ -384,6 +457,19 @@ export function parseAndValidateSystemBackup(
         typeof rawPlayer.xpEarnedDate === 'string' ? rawPlayer.xpEarnedDate : null,
       xpEarnedToday: toNonNegativeInt(rawPlayer.xpEarnedToday, 0),
       biometrics: validateBiometrics(rawPlayer.biometrics) ?? fallback.player.biometrics,
+      injuries: normalizeInjuries(rawPlayer.injuries),
+      fitnessLevel: normalizeFitnessLevel(rawPlayer.fitnessLevel),
+      onboardingCompleted:
+        typeof rawPlayer.onboardingCompleted === 'boolean'
+          ? rawPlayer.onboardingCompleted
+          : toNonNegativeInt(rawPlayer.totalXp, 0) > 0 ||
+            (candidate.workouts as unknown[]).length > 0 ||
+            toNonNegativeInt(candidate.questsCleared, 0) > 0,
+      goalTargetDate:
+        typeof rawPlayer.goalTargetDate === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(rawPlayer.goalTargetDate)
+          ? rawPlayer.goalTargetDate
+          : undefined,
     },
     settings: {
       penaltiesEnabled:
@@ -404,6 +490,7 @@ export function parseAndValidateSystemBackup(
         THEME_IDS.has(rawSettings.themeId as ThemeId)
           ? (rawSettings.themeId as ThemeId)
           : 'cian',
+      trainingDays: normalizeTrainingDays(rawSettings.trainingDays),
     },
     quests: candidate.quests as Quest[],
     dailyQuestDate:
@@ -411,6 +498,8 @@ export function parseAndValidateSystemBackup(
         ? candidate.dailyQuestDate
         : fallback.dailyQuestDate,
     dailyDayType,
+    dailyQuestVariant: toNonNegativeInt(candidate.dailyQuestVariant, 0) % 3,
+    voluntaryRestDates: normalizeIsoDateList(candidate.voluntaryRestDates),
     penalty: {
       active: Boolean(rawPenalty.active),
       tasksCompleted: toNonNegativeInt(rawPenalty.tasksCompleted, 0),

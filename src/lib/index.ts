@@ -8,3 +8,6 @@ export * from './shop';
 export * from './storage';
 export * from './manual';
 export * from './calendar';
+export * from './analytics';
+export * from './achievements';
+export * from './onboarding';

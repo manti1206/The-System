@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  buildWeeklyQuestStrip,
   countMissedTrainingDays,
   createCustomHabitQuest,
   evaluateMissedDayPenalty,
+  formatCountdownHms,
   generateDailyMissions,
   getDailyDayType,
 } from '../src/lib/missions';
@@ -92,5 +94,69 @@ describe('missions and penalties', () => {
     assert.equal(penalty.xpLost, 40);
     assert.equal(penalty.goldLost, 30);
     assert.equal(penalty.streakReset, true);
+  });
+
+  it('rotates daily quest variants and honors custom training/rest days', () => {
+    const v0 = generateDailyMissions({
+      dateIso: '2026-12-28',
+      level: 3,
+      equipmentProfile: 'bodyweight',
+      role: 'general',
+      variant: 0,
+    });
+    const v1 = generateDailyMissions({
+      dateIso: '2026-12-28',
+      level: 3,
+      equipmentProfile: 'bodyweight',
+      role: 'general',
+      variant: 1,
+    });
+    assert.notEqual(v0.quests[0]?.title, v1.quests[0]?.title);
+    assert.notEqual(v0.quests[0]?.id, v1.quests[0]?.id);
+    assert.ok((v0.quests[0]?.targetCount ?? 0) > 0);
+
+    // Custom training days: only Mon/Wed/Fri (1, 3, 5)
+    assert.equal(getDailyDayType('2026-12-28', [1, 3, 5]), 'training'); // Mon
+    assert.equal(getDailyDayType('2026-12-29', [1, 3, 5]), 'rest'); // Tue
+    assert.equal(
+      getDailyDayType('2026-12-28', [1, 3, 5], ['2026-12-28']),
+      'rest',
+    );
+    assert.equal(countMissedTrainingDays('2026-12-28', '2026-12-30', [1, 3, 5]), 0);
+  });
+
+  it('builds weekly quest strip and formats countdown timer', () => {
+    const strip = buildWeeklyQuestStrip({
+      todayIso: '2026-12-30', // Wednesday
+      quests: [
+        {
+          id: 'daily-2026-12-28-push',
+          title: 'Flexiones',
+          description: '',
+          difficulty: 'D',
+          priority: 'high',
+          status: 'completed',
+          progress: 100,
+          expReward: 40,
+          goldReward: 25,
+          statPointsReward: 0,
+          isDaily: true,
+          createdAt: '2026-12-28',
+          completedAt: '2026-12-28T10:00:00.000Z',
+        },
+      ],
+      workouts: [],
+      focusSessions: [],
+    });
+    assert.equal(strip.length, 7);
+    assert.equal(strip[0]?.label, 'Lun');
+    assert.equal(strip[0]?.status, 'done');
+    assert.equal(strip[1]?.status, 'missed');
+    assert.equal(strip[2]?.isToday, true);
+    assert.equal(strip[2]?.status, 'pending');
+    assert.equal(strip[3]?.status, 'future');
+
+    assert.equal(formatCountdownHms(3661), '01:01:01');
+    assert.equal(formatCountdownHms(0), '00:00:00');
   });
 });

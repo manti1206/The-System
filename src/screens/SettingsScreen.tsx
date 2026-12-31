@@ -12,12 +12,15 @@ import {
 } from 'react-native';
 import { HunterEmblem } from '../components/HunterEmblem';
 import { triggerLightHaptic, triggerWarningHaptic, useTheme } from '../hooks';
-import type {
-  EquipmentProfile,
-  PlayerRole,
-  SystemSettings,
-  SystemState,
-  UpdateCheckResult,
+import {
+  INJURY_LABELS,
+  type EquipmentProfile,
+  type InjuryArea,
+  type PlayerRole,
+  type SystemSettings,
+  type SystemState,
+  type UpdateCheckResult,
+  type WeekdayIndex,
 } from '../lib';
 import { THEME_LIST, theme, type ThemePalette } from '../theme';
 
@@ -34,11 +37,26 @@ interface SettingsScreenProps {
   onSetEquipment: (profile: EquipmentProfile) => void;
   onSetRole: (role: PlayerRole) => void;
   onSetName: (name: string) => void;
+  onSetTrainingDays: (days: WeekdayIndex[]) => { ok: boolean; message: string };
+  onUpdateInjuries: (injuries: InjuryArea[]) => void;
+  onOpenOnboarding: () => void;
   onExportBackup: () => string;
   onImportBackup: (rawJson: string) => { ok: boolean; message: string };
   onResetProgress: () => void;
   onOpenManual: () => void;
 }
+
+const WEEKDAY_TOGGLES: ReadonlyArray<{ day: WeekdayIndex; short: string }> = [
+  { day: 1, short: 'L' },
+  { day: 2, short: 'M' },
+  { day: 3, short: 'X' },
+  { day: 4, short: 'J' },
+  { day: 5, short: 'V' },
+  { day: 6, short: 'S' },
+  { day: 0, short: 'D' },
+];
+
+const DEFAULT_TRAINING_DAYS: readonly WeekdayIndex[] = [1, 2, 3, 4, 5, 6];
 
 const EQUIPMENT_OPTIONS: ReadonlyArray<{ key: EquipmentProfile; label: string }> = [
   { key: 'bodyweight', label: 'Peso corporal' },
@@ -63,6 +81,9 @@ export function SettingsScreen({
   onSetEquipment,
   onSetRole,
   onSetName,
+  onSetTrainingDays,
+  onUpdateInjuries,
+  onOpenOnboarding,
   onExportBackup,
   onImportBackup,
   onResetProgress,
@@ -74,7 +95,33 @@ export function SettingsScreen({
   const [nameInput, setNameInput] = useState(state.player.name);
   const [backupText, setBackupText] = useState('');
   const [backupFeedback, setBackupFeedback] = useState<string | null>(null);
+  const [scheduleFeedback, setScheduleFeedback] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+
+  const activeTrainingDays =
+    state.settings.trainingDays && state.settings.trainingDays.length > 0
+      ? state.settings.trainingDays
+      : DEFAULT_TRAINING_DAYS;
+
+  const userInjuries = state.player.injuries ?? [];
+
+  const handleToggleInjury = (area: InjuryArea) => {
+    const next = userInjuries.includes(area)
+      ? userInjuries.filter((i) => i !== area)
+      : [...userInjuries, area];
+    onUpdateInjuries(next);
+    void triggerLightHaptic(state.settings.hapticsEnabled);
+  };
+
+  const handleToggleDay = (day: WeekdayIndex) => {
+    const exists = activeTrainingDays.includes(day);
+    const next = exists
+      ? activeTrainingDays.filter((d) => d !== day)
+      : [...activeTrainingDays, day];
+    const res = onSetTrainingDays(next);
+    setScheduleFeedback(res.message);
+    void triggerLightHaptic(state.settings.hapticsEnabled);
+  };
 
   const handleExport = async () => {
     const json = onExportBackup();
@@ -139,6 +186,27 @@ export function SettingsScreen({
           size={20}
           color={colors.accent}
         />
+      </Pressable>
+
+      <Pressable
+        style={styles.manualCard}
+        onPress={() => {
+          void triggerLightHaptic(state.settings.hapticsEnabled);
+          onOpenOnboarding();
+        }}
+      >
+        <View style={styles.manualIconWrap}>
+          <Ionicons name="flash-outline" size={22} color={colors.accent} />
+        </View>
+        <View style={styles.manualTextWrap}>
+          <Text style={styles.manualTitle}>
+            Repetir evaluación (Despertar 90 días)
+          </Text>
+          <Text style={styles.manualDesc}>
+            Recalibra objetivo, nivel, lesiones, calorías y tu proyección de rango.
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={colors.accent} />
       </Pressable>
 
       <View style={styles.card}>
@@ -324,6 +392,82 @@ export function SettingsScreen({
               </Text>
             </Pressable>
           ))}
+        </View>
+
+        <Text style={styles.label}>Días de entrenamiento (el resto son descanso)</Text>
+        <View style={styles.daysRow}>
+          {WEEKDAY_TOGGLES.map((item) => {
+            const active = activeTrainingDays.includes(item.day);
+            return (
+              <Pressable
+                key={item.day}
+                style={[styles.dayCircle, active && styles.dayCircleActive]}
+                onPress={() => handleToggleDay(item.day)}
+              >
+                <Text
+                  style={[
+                    styles.dayCircleText,
+                    active && styles.dayCircleTextActive,
+                  ]}
+                >
+                  {item.short}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {scheduleFeedback ? (
+          <Text style={styles.feedbackText}>{scheduleFeedback}</Text>
+        ) : null}
+
+        <Text style={styles.label}>Protección articular / Lesiones</Text>
+        <View style={styles.chipRow}>
+          <Pressable
+            style={[
+              styles.chip,
+              userInjuries.length === 0 && styles.chipActive,
+            ]}
+            onPress={() => {
+              onUpdateInjuries([]);
+              void triggerLightHaptic(state.settings.hapticsEnabled);
+            }}
+          >
+            <Text
+              style={[
+                styles.chipText,
+                userInjuries.length === 0 && styles.chipTextActive,
+              ]}
+            >
+              Ninguna
+            </Text>
+          </Pressable>
+          {(['rodillas', 'espalda_baja', 'hombros', 'impacto'] as const).map(
+            (area) => {
+              const active = userInjuries.includes(area);
+              return (
+                <Pressable
+                  key={area}
+                  style={[
+                    styles.chip,
+                    active && {
+                      borderColor: colors.warning,
+                      backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                    },
+                  ]}
+                  onPress={() => handleToggleInjury(area)}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      active && { color: colors.warning },
+                    ]}
+                  >
+                    {INJURY_LABELS[area]}
+                  </Text>
+                </Pressable>
+              );
+            },
+          )}
         </View>
       </View>
 
@@ -651,6 +795,34 @@ const createStyles = (colors: ThemePalette) => StyleSheet.create({
   },
   chipTextActive: {
     color: colors.primary,
+  },
+  daysRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  dayCircle: {
+    flex: 1,
+    aspectRatio: 1,
+    maxWidth: 42,
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayCircleActive: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accent,
+  },
+  dayCircleText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colors.textSecondary,
+  },
+  dayCircleTextActive: {
+    color: colors.bg,
   },
   toggleRow: {
     flexDirection: 'row',

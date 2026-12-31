@@ -4,9 +4,12 @@ import {
   calculateBmi,
   calculateBmr,
   calculateCalorieTarget,
+  calculateMacros,
   calculateTdee,
   calculateWeeklyWeightTrendKg,
   classifyBmi,
+  estimateTargetWeightWeeks,
+  getBmiScaleRatio,
 } from '../src/lib/biometrics';
 
 describe('biometrics calculations', () => {
@@ -61,5 +64,27 @@ describe('biometrics calculations', () => {
 
     assert.equal(summary.trendAdjustmentKcal, -100);
     assert.ok(summary.targetCalories >= summary.bmr);
+    assert.ok(summary.macros.proteinG > 0);
+    assert.ok(summary.macros.fatG > 0);
+    assert.ok(summary.nutritionTip.length > 10);
+  });
+
+  it('computes macro breakdown, BMI scale ratio, and target weight estimate', () => {
+    const macros = calculateMacros(2200, 75, 'recomp');
+    assert.equal(macros.proteinG, 150);
+    assert.equal(macros.fatG, 60);
+    assert.ok(macros.carbsG > 0);
+    assert.equal(macros.proteinPct + macros.carbsPct + macros.fatPct, 100);
+
+    assert.equal(getBmiScaleRatio(15), 0);
+    assert.equal(getBmiScaleRatio(38), 1);
+    assert.ok(getBmiScaleRatio(22.9) > 0.3 && getBmiScaleRatio(22.9) < 0.4);
+
+    const est = estimateTargetWeightWeeks(80, 74, 'cut');
+    assert.equal(est.deltaKg, -6);
+    assert.equal(est.estimatedWeeks, 12);
+
+    const atGoal = estimateTargetWeightWeeks(74, 74.1, 'recomp');
+    assert.equal(atGoal.estimatedWeeks, 0);
   });
 });

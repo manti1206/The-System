@@ -2,14 +2,31 @@ import type { BiometricsProfile, TrainingGoal, WeightEntry } from './types';
 
 export type BmiCategory = 'underweight' | 'normal' | 'overweight' | 'obese';
 
+export interface MacroBreakdown {
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  proteinKcal: number;
+  carbsKcal: number;
+  fatKcal: number;
+  proteinPct: number;
+  carbsPct: number;
+  fatPct: number;
+}
+
 export interface BiometricsSummary {
   bmi: number;
   bmiCategory: BmiCategory;
+  bmiScaleRatio: number;
   bmr: number;
   tdee: number;
   weeklyWeightTrendKg: number | null;
   trendAdjustmentKcal: number;
   targetCalories: number;
+  macros: MacroBreakdown;
+  nutritionTip: string;
+  targetWeightDeltaKg: number | null;
+  estimatedWeeksToTarget: number | null;
 }
 
 const MS_PER_DAY = 86_400_000;
@@ -155,12 +172,150 @@ function getGoalTrendBandKg(goal: TrainingGoal): [number, number] {
   }
 }
 
+function getProteinFactorPerKg(goal: TrainingGoal): number {
+  switch (goal) {
+    case 'cut':
+      return 2.1;
+    case 'recomp':
+      return 2.0;
+    case 'strength':
+      return 1.9;
+    case 'lean_build':
+      return 1.8;
+    case 'endurance':
+      return 1.6;
+  }
+}
+
+export function calculateMacros(
+  targetCalories: number,
+  weightKg: number,
+  goal: TrainingGoal,
+): MacroBreakdown {
+  if (
+    !Number.isFinite(targetCalories) ||
+    !Number.isFinite(weightKg) ||
+    targetCalories <= 0 ||
+    weightKg <= 0
+  ) {
+    return {
+      proteinG: 0,
+      carbsG: 0,
+      fatG: 0,
+      proteinKcal: 0,
+      carbsKcal: 0,
+      fatKcal: 0,
+      proteinPct: 0,
+      carbsPct: 0,
+      fatPct: 0,
+    };
+  }
+
+  const maxProteinG = Math.floor((targetCalories * 0.45) / 4);
+  const rawProteinG = Math.round(weightKg * getProteinFactorPerKg(goal));
+  const proteinG = Math.max(0, Math.min(maxProteinG, rawProteinG));
+
+  const minFatG = Math.round((targetCalories * 0.22) / 9);
+  const maxFatG = Math.round((targetCalories * 0.32) / 9);
+  const fatG = Math.max(minFatG, Math.min(maxFatG, Math.round(weightKg * 0.8)));
+
+  const carbsG = Math.max(
+    0,
+    Math.round((targetCalories - proteinG * 4 - fatG * 9) / 4),
+  );
+
+  const proteinKcal = proteinG * 4;
+  const fatKcal = fatG * 9;
+  const carbsKcal = carbsG * 4;
+  const totalKcal = Math.max(1, proteinKcal + fatKcal + carbsKcal);
+
+  const proteinPct = Math.round((proteinKcal / totalKcal) * 100);
+  const fatPct = Math.round((fatKcal / totalKcal) * 100);
+  const carbsPct = Math.max(0, 100 - proteinPct - fatPct);
+
+  return {
+    proteinG,
+    carbsG,
+    fatG,
+    proteinKcal,
+    carbsKcal,
+    fatKcal,
+    proteinPct,
+    carbsPct,
+    fatPct,
+  };
+}
+
+export function getBmiScaleRatio(bmi: number): number {
+  if (!Number.isFinite(bmi) || bmi <= 0) return 0;
+  return roundTo(clamp((bmi - 15) / (38 - 15), 0, 1), 3);
+}
+
+export function getNutritionTip(
+  goal: TrainingGoal,
+  bmiCategory: BmiCategory,
+): string {
+  if (bmiCategory === 'underweight') {
+    return 'Prioriza un superávit ligero con comidas densas en energía y suficiente proteína diaria.';
+  }
+  switch (goal) {
+    case 'cut':
+      return bmiCategory === 'obese'
+        ? 'Mantén proteína alta y déficit constante para perder grasa preservando músculo.'
+        : 'Distribuye la proteína en 3–4 comidas y prioriza fibra y agua para controlar el hambre.';
+    case 'lean_build':
+      return 'Acompaña el superávit moderado con carbohidratos alrededor del entreno y 7–8 h de sueño.';
+    case 'strength':
+      return 'Asegura carbohidratos antes de entrenar pesado y no recortes grasas saludables.';
+    case 'endurance':
+      return 'Prioriza carbohidratos complejos y reposición de electrolitos en días exigentes.';
+    case 'recomp':
+      return 'Sostén tu peso actual manteniendo proteína alta y progresión constante en cargas.';
+  }
+}
+
+export function estimateTargetWeightWeeks(
+  currentWeightKg: number,
+  targetWeightKg: number | undefined,
+  goal: TrainingGoal,
+): { deltaKg: number | null; estimatedWeeks: number | null } {
+  if (
+    !Number.isFinite(currentWeightKg) ||
+    currentWeightKg <= 0 ||
+    targetWeightKg === undefined ||
+    !Number.isFinite(targetWeightKg) ||
+    targetWeightKg <= 0
+  ) {
+    return { deltaKg: null, estimatedWeeks: null };
+  }
+
+  const deltaKg = roundTo(targetWeightKg - currentWeightKg, 1);
+  if (Math.abs(deltaKg) < 0.3) {
+    return { deltaKg, estimatedWeeks: 0 };
+  }
+
+  const paceKgPerWeek =
+    deltaKg < 0
+      ? goal === 'cut'
+        ? 0.5
+        : 0.35
+      : goal === 'lean_build'
+        ? 0.3
+        : 0.25;
+
+  return {
+    deltaKg,
+    estimatedWeeks: Math.max(1, Math.ceil(Math.abs(deltaKg) / paceKgPerWeek)),
+  };
+}
+
 export function calculateCalorieTarget(
   profile: BiometricsProfile,
   weightLog: readonly WeightEntry[] = [],
 ): BiometricsSummary {
   const bmi = calculateBmi(profile.weightKg, profile.heightCm);
   const bmiCategory = classifyBmi(bmi);
+  const bmiScaleRatio = getBmiScaleRatio(bmi);
   const bmr = calculateBmr(profile);
   const tdee = calculateTdee(profile);
   const weeklyWeightTrendKg = calculateWeeklyWeightTrendKg(weightLog);
@@ -181,14 +336,26 @@ export function calculateCalorieTarget(
     bmr,
     Math.round(baseTarget + trendAdjustmentKcal),
   );
+  const macros = calculateMacros(targetCalories, profile.weightKg, profile.goal);
+  const nutritionTip = getNutritionTip(profile.goal, bmiCategory);
+  const targetEst = estimateTargetWeightWeeks(
+    profile.weightKg,
+    profile.targetWeightKg,
+    profile.goal,
+  );
 
   return {
     bmi,
     bmiCategory,
+    bmiScaleRatio,
     bmr,
     tdee,
     weeklyWeightTrendKg,
     trendAdjustmentKcal,
     targetCalories,
+    macros,
+    nutritionTip,
+    targetWeightDeltaKg: targetEst.deltaKg,
+    estimatedWeeksToTarget: targetEst.estimatedWeeks,
   };
 }

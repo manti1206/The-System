@@ -3,11 +3,20 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polygon, Text as SvgText } from 'react-native-svg';
 import { HunterEmblem } from '../components/HunterEmblem';
+import { ProgressChartsSvg } from '../components/ProgressChartsSvg';
+import { RankHexBadge } from '../components/RankHexBadge';
 import { triggerLightHaptic, useTheme } from '../hooks';
 import {
   DAILY_XP_CAP,
   RANK_TITLES,
+  buildActivityChartSeries,
+  buildVolumeChartSeries,
+  buildWeightChartSeries,
+  countUnlockedAchievements,
+  evaluateAchievements,
   getLevelProgress,
+  getTodayIsoDate,
+  type ChartTimeRange,
   type PlayerStats,
   type StatKey,
   type SystemState,
@@ -148,11 +157,47 @@ export function StatusScreen({
 
   const { player } = state;
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [chartMetric, setChartMetric] = useState<'weight' | 'volume' | 'activity'>('activity');
+  const [chartRange, setChartRange] = useState<ChartTimeRange>('1M');
+  const [selectedAchId, setSelectedAchId] = useState<string | null>(null);
 
   const xpProgress = getLevelProgress(player.level, player.xp);
   const hpRatio = player.maxHp > 0 ? Math.min(1, player.hp / player.maxHp) : 0;
   const mpRatio = player.maxMp > 0 ? Math.min(1, player.mp / player.maxMp) : 0;
   const rankColor = colors.ranks[player.rank];
+
+  const todayIso = getTodayIsoDate();
+  const chartPoints = useMemo(() => {
+    if (chartMetric === 'weight') {
+      return buildWeightChartSeries(state.weightLog, todayIso, chartRange);
+    }
+    if (chartMetric === 'volume') {
+      return buildVolumeChartSeries(state.workouts, todayIso, chartRange);
+    }
+    return buildActivityChartSeries(
+      state.workouts,
+      state.focusSessions,
+      state.quests,
+      todayIso,
+      chartRange,
+    );
+  }, [
+    chartMetric,
+    chartRange,
+    state.weightLog,
+    state.workouts,
+    state.focusSessions,
+    state.quests,
+    todayIso,
+  ]);
+
+  const achievements = useMemo(() => evaluateAchievements(state), [state]);
+  const unlockedAchCount = countUnlockedAchievements(achievements);
+  const selectedAch =
+    achievements.find((a) => a.id === selectedAchId) ??
+    achievements.find((a) => a.unlocked) ??
+    achievements[0] ??
+    null;
 
   const dailyDone = state.quests.filter(
     (q) => q.isDaily && q.status === 'completed',
@@ -193,18 +238,26 @@ export function StatusScreen({
               {player.activeTitle ?? RANK_TITLES[player.rank]}
             </Text>
           </View>
-          <View style={[styles.rankBadge, { borderColor: rankColor }]}>
-            <Text style={styles.rankLabel}>RANGO</Text>
-            <Text style={[styles.rankLetter, { color: rankColor }]}>
-              {player.rank}
-            </Text>
-          </View>
+          <RankHexBadge
+            label={player.rank}
+            sublabel="RANGO"
+            color={rankColor}
+            bgColor={colors.surfaceElevated}
+            borderColor={colors.glowBorder}
+            size={66}
+          />
         </View>
 
         <View style={styles.kpiRow}>
           <View style={styles.kpiBox}>
             <Text style={styles.kpiLabel}>NIVEL</Text>
             <Text style={styles.kpiValue}>{player.level}</Text>
+          </View>
+          <View style={styles.kpiBox}>
+            <Text style={styles.kpiLabel}>ENTRENOS</Text>
+            <Text style={[styles.kpiValue, { color: colors.textAccent }]}>
+              {state.workouts.length}
+            </Text>
           </View>
           <View style={styles.kpiBox}>
             <Text style={styles.kpiLabel}>RACHA</Text>
@@ -328,6 +381,155 @@ export function StatusScreen({
             </View>
           </View>
         ))}
+      </View>
+
+      <View style={styles.card}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>PROGRESO Y GRÁFICOS</Text>
+          <View style={styles.rangeRow}>
+            {(['1M', '3M', '6M', 'ALL'] as const).map((r) => (
+              <Pressable
+                key={r}
+                style={[styles.rangeChip, chartRange === r && styles.rangeChipActive]}
+                onPress={() => {
+                  setChartRange(r);
+                  void triggerLightHaptic(state.settings.hapticsEnabled);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.rangeChipText,
+                    chartRange === r && styles.rangeChipTextActive,
+                  ]}
+                >
+                  {r === 'ALL' ? 'Todo' : r}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.metricTabsRow}>
+          {(
+            [
+              { key: 'activity', label: 'Actividad' },
+              { key: 'volume', label: 'Volumen (kg)' },
+              { key: 'weight', label: 'Peso (kg)' },
+            ] as const
+          ).map((m) => (
+            <Pressable
+              key={m.key}
+              style={[styles.metricTab, chartMetric === m.key && styles.metricTabActive]}
+              onPress={() => {
+                setChartMetric(m.key);
+                void triggerLightHaptic(state.settings.hapticsEnabled);
+              }}
+            >
+              <Text
+                style={[
+                  styles.metricTabText,
+                  chartMetric === m.key && styles.metricTabTextActive,
+                ]}
+              >
+                {m.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <ProgressChartsSvg
+          points={chartPoints}
+          unit={chartMetric === 'weight' ? 'kg' : chartMetric === 'volume' ? 'kg' : 'pts'}
+          accentColor={colors.accent}
+          fillSoft={colors.primarySoft}
+          gridColor={colors.glowBorder}
+          textColor={colors.textSecondary}
+          emptyMessage={
+            chartMetric === 'weight'
+              ? 'Registra al menos 2 pesos en Entreno → Biometría para ver tu curva.'
+              : chartMetric === 'volume'
+                ? 'Registra entrenamientos en 2 días distintos para ver tu volumen.'
+                : 'Completa misiones, sesiones o Pomodoro en 2 días distintos para graficar actividad.'
+          }
+        />
+      </View>
+
+      <View style={styles.card}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>LOGROS DEL CAZADOR</Text>
+          <View style={styles.pointsBadge}>
+            <Text style={styles.pointsText}>
+              {unlockedAchCount} / {achievements.length}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.achGrid}>
+          {achievements.map((ach) => {
+            const active = selectedAch?.id === ach.id;
+            const tierColor = colors.ranks[ach.tier];
+            return (
+              <Pressable
+                key={ach.id}
+                style={[
+                  styles.achCell,
+                  active && styles.achCellActive,
+                ]}
+                onPress={() => {
+                  setSelectedAchId(ach.id);
+                  void triggerLightHaptic(state.settings.hapticsEnabled);
+                }}
+              >
+                <RankHexBadge
+                  label={ach.tier}
+                  color={tierColor}
+                  bgColor={ach.unlocked ? colors.primarySoft : colors.surfaceElevated}
+                  borderColor={ach.unlocked ? tierColor : colors.border}
+                  size={52}
+                  locked={!ach.unlocked}
+                />
+                <Text
+                  style={[
+                    styles.achCellTitle,
+                    !ach.unlocked && { color: colors.textMuted },
+                  ]}
+                  numberOfLines={2}
+                >
+                  {ach.unlocked ? ach.title : 'Desconocido'}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {selectedAch ? (
+          <View style={styles.achDetailBox}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.achDetailTitle}>
+                {selectedAch.unlocked ? selectedAch.title : 'Logro bloqueado'}
+              </Text>
+              <Text style={styles.barMeta}>
+                {selectedAch.progress} / {selectedAch.target}
+              </Text>
+            </View>
+            <Text style={styles.achDetailDesc}>
+              {selectedAch.unlocked ? selectedAch.description : selectedAch.hint}
+            </Text>
+            <View style={styles.barTrack}>
+              <View
+                style={[
+                  styles.barFill,
+                  {
+                    width: `${Math.min(100, Math.round((selectedAch.progress / Math.max(1, selectedAch.target)) * 100))}%`,
+                    backgroundColor: selectedAch.unlocked
+                      ? colors.success
+                      : colors.accent,
+                  },
+                ]}
+              />
+            </View>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.card}>
@@ -611,5 +813,98 @@ const createStyles = (colors: ThemePalette) =>
       flex: 1,
       fontSize: 12,
       color: colors.text,
+    },
+    rangeRow: {
+      flexDirection: 'row',
+      gap: 4,
+    },
+    rangeChip: {
+      paddingHorizontal: 7,
+      paddingVertical: 3,
+      borderRadius: theme.radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceElevated,
+    },
+    rangeChipActive: {
+      borderColor: colors.accent,
+      backgroundColor: colors.primarySoft,
+    },
+    rangeChipText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    rangeChipTextActive: {
+      color: colors.accent,
+    },
+    metricTabsRow: {
+      flexDirection: 'row',
+      gap: 6,
+    },
+    metricTab: {
+      flex: 1,
+      paddingVertical: 7,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceElevated,
+      alignItems: 'center',
+    },
+    metricTabActive: {
+      borderColor: colors.accent,
+      backgroundColor: colors.accent,
+    },
+    metricTabText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: colors.textSecondary,
+    },
+    metricTabTextActive: {
+      color: colors.bg,
+    },
+    achGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    achCell: {
+      width: '31%',
+      flexGrow: 1,
+      alignItems: 'center',
+      gap: 4,
+      paddingVertical: 8,
+      paddingHorizontal: 4,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceElevated,
+    },
+    achCellActive: {
+      borderColor: colors.accent,
+      backgroundColor: colors.primarySoft,
+    },
+    achCellTitle: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.text,
+      textAlign: 'center',
+    },
+    achDetailBox: {
+      backgroundColor: colors.surfaceElevated,
+      borderColor: colors.glowBorder,
+      borderWidth: 1,
+      borderRadius: theme.radius.md,
+      padding: theme.spacing.md,
+      gap: 6,
+    },
+    achDetailTitle: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: colors.textAccent,
+    },
+    achDetailDesc: {
+      fontSize: 12,
+      color: colors.textSecondary,
     },
   });

@@ -64,4 +64,32 @@ describe('storage backup serialization and validation', () => {
       assert.equal(sanitized.state.settings.themeId, 'cian');
     }
   });
+
+  it('persists injuries/onboarding fields and infers onboardingCompleted on legacy backups', () => {
+    const fresh = createInitialSystemState('2026-12-31');
+    assert.equal(fresh.player.onboardingCompleted, false);
+
+    fresh.player.injuries = ['rodillas', 'hombros'];
+    fresh.player.fitnessLevel = 'intermediate';
+    fresh.player.onboardingCompleted = true;
+    fresh.player.goalTargetDate = '2027-03-31';
+
+    const roundTrip = parseAndValidateSystemBackup(serializeSystemBackup(fresh));
+    assert.equal(roundTrip.ok, true);
+    if (roundTrip.ok) {
+      assert.deepEqual(roundTrip.state.player.injuries, ['rodillas', 'hombros']);
+      assert.equal(roundTrip.state.player.fitnessLevel, 'intermediate');
+      assert.equal(roundTrip.state.player.onboardingCompleted, true);
+      assert.equal(roundTrip.state.player.goalTargetDate, '2027-03-31');
+    }
+
+    const legacy = JSON.parse(serializeSystemBackup(fresh));
+    delete legacy.data.player.onboardingCompleted;
+    legacy.data.player.totalXp = 500;
+    const inferred = parseAndValidateSystemBackup(JSON.stringify(legacy));
+    assert.equal(inferred.ok, true);
+    if (inferred.ok) {
+      assert.equal(inferred.state.player.onboardingCompleted, true);
+    }
+  });
 });

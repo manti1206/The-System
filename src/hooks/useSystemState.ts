@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   STORAGE_KEY,
+  addDaysIso,
   advanceBossFightTask,
   applyDailyXpCap,
   applyGoldModifiers,
@@ -21,6 +22,7 @@ import {
   evaluateMissedDayPenalty,
   generateDailyMissions,
   getBossDefinitionById,
+  getDailyDayType,
   getEffectiveRank,
   getExerciseById,
   getIsoWeekKey,
@@ -39,12 +41,15 @@ import {
   type CalendarEntryRef,
   type EditWorkoutSetInput,
   type EquipmentProfile,
+  type InjuryArea,
+  type OnboardingInput,
   type PlayerRole,
   type QuestDifficulty,
   type QuestPriority,
   type StatKey,
   type SystemSettings,
   type SystemState,
+  type WeekdayIndex,
 } from '../lib';
 
 export interface ActionResult {
@@ -118,6 +123,8 @@ function applyDailyRollover(state: SystemState, todayIso: string): SystemState {
     currentGold: next.player.gold,
     hasStreakShield: mods.hasStreakShield,
     streakShieldUsedThisWeek: shieldUsedThisWeek,
+    trainingDays: next.settings.trainingDays,
+    voluntaryRestDates: next.voluntaryRestDates,
   });
 
   let updatedPlayer = { ...next.player };
@@ -148,6 +155,9 @@ function applyDailyRollover(state: SystemState, todayIso: string): SystemState {
     level: updatedPlayer.level,
     equipmentProfile: updatedPlayer.equipmentProfile,
     role: updatedPlayer.role,
+    variant: 0,
+    trainingDays: next.settings.trainingDays,
+    voluntaryRestDates: next.voluntaryRestDates,
   });
 
   return {
@@ -157,6 +167,7 @@ function applyDailyRollover(state: SystemState, todayIso: string): SystemState {
     quests: [...dailyPlan.quests, ...customQuests],
     dailyQuestDate: todayIso,
     dailyDayType: dailyPlan.dayType,
+    dailyQuestVariant: 0,
     penalty: updatedPenalty,
     streakShieldUsedWeek: updatedShieldWeek,
   };
@@ -994,6 +1005,9 @@ export function useSystemState() {
         level: prev.player.level,
         equipmentProfile,
         role: prev.player.role,
+        variant: prev.dailyQuestVariant,
+        trainingDays: prev.settings.trainingDays,
+        voluntaryRestDates: prev.voluntaryRestDates,
       });
 
       const mergedDaily = plan.quests.map((q) =>
@@ -1019,12 +1033,24 @@ export function useSystemState() {
     setState((prev) => {
       const todayIso = getTodayIsoDate();
       const customQuests = prev.quests.filter((q) => !q.isDaily);
+      const completedDaily = prev.quests.filter(
+        (q) => q.isDaily && q.status === 'completed',
+      );
       const plan = generateDailyMissions({
         dateIso: todayIso,
         level: prev.player.level,
         equipmentProfile: prev.player.equipmentProfile,
         role,
+        variant: prev.dailyQuestVariant,
+        trainingDays: prev.settings.trainingDays,
+        voluntaryRestDates: prev.voluntaryRestDates,
       });
+
+      const completedIds = new Set(completedDaily.map((q) => q.id));
+      const mergedDaily = [
+        ...completedDaily,
+        ...plan.quests.filter((q) => !completedIds.has(q.id)),
+      ].slice(0, plan.quests.length);
 
       return {
         ...prev,
@@ -1033,10 +1059,286 @@ export function useSystemState() {
           ...prev.player,
           role,
         },
-        quests: [...plan.quests, ...customQuests],
+        quests: [...mergedDaily, ...customQuests],
         dailyDayType: plan.dayType,
       };
     });
+  }, []);
+
+  const regenerateDailyMissions = useCallback((): ActionResult => {
+    const todayIso = getTodayIsoDate();
+    let result: ActionResult = {
+      ok: false,
+      message: 'Ya completaste todas las misiones diarias de hoy.',
+    };
+
+    setState((prev) => {
+      const currentDailies = prev.quests.filter((q) => q.isDaily);
+      const completedDailies = currentDailies.filter(
+        (q) => q.status === 'completed',
+      );
+      if (
+        currentDailies.length > 0 &&
+        completedDailies.length >= currentDailies.length
+      ) {
+        return prev;
+      }
+
+      const nextVariant = (prev.dailyQuestVariant + 1) % 3;
+      const plan = generateDailyMissions({
+        dateIso: todayIso,
+        level: prev.player.level,
+        equipmentProfile: prev.player.equipmentProfile,
+        role: prev.player.role,
+        variant: nextVariant,
+        trainingDays: prev.settings.trainingDays,
+        voluntaryRestDates: prev.voluntaryRestDates,
+      });
+
+      const usedIds = new Set(completedDailies.map((q) => q.id));
+      const replacementCandidates = plan.quests.filter((q) => !usedIds.has(q.id));
+      let repIdx = 0;
+
+      const updatedDailies = currentDailies.map((q) => {
+        if (q.status === 'completed') return q;
+        const candidate = replacementCandidates[repIdx];
+        if (!candidate) return q;
+        repIdx += 1;
+        return usedIds.has(candidate.id)
+          ? { ...candidate, id: `${candidate.id}-r${Date.now()}` }
+          : candidate;
+      });
+
+      const customQuests = prev.quests.filter((q) => !q.isDaily);
+      result = {
+        ok: true,
+        message: 'Quest diaria regenerada con nuevas variantes.',
+      };
+
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        quests: [
+          ...(updatedDailies.length > 0 ? updatedDailies : plan.quests),
+          ...customQuests,
+        ],
+        dailyDayType: plan.dayType,
+        dailyQuestVariant: nextVariant,
+      };
+    });
+
+    return result;
+  }, []);
+
+  const takeRestDayToday = useCallback((): ActionResult => {
+    const todayIso = getTodayIsoDate();
+    let result: ActionResult = {
+      ok: false,
+      message: 'Hoy ya es día de descanso.',
+    };
+
+    setState((prev) => {
+      if (prev.dailyDayType === 'rest') return prev;
+
+      const nextRestDates = Array.from(
+        new Set([...prev.voluntaryRestDates, todayIso]),
+      )
+        .sort()
+        .slice(-60);
+
+      const completedDailies = prev.quests.filter(
+        (q) => q.isDaily && q.status === 'completed',
+      );
+      const customQuests = prev.quests.filter((q) => !q.isDaily);
+      const restPlan = generateDailyMissions({
+        dateIso: todayIso,
+        level: prev.player.level,
+        equipmentProfile: prev.player.equipmentProfile,
+        role: prev.player.role,
+        variant: prev.dailyQuestVariant,
+        trainingDays: prev.settings.trainingDays,
+        voluntaryRestDates: nextRestDates,
+      });
+
+      const usedIds = new Set(completedDailies.map((q) => q.id));
+      const newRestQuests = restPlan.quests.filter((q) => !usedIds.has(q.id));
+
+      result = {
+        ok: true,
+        message: 'Día de descanso activado sin penalización.',
+      };
+
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        voluntaryRestDates: nextRestDates,
+        dailyDayType: 'rest',
+        quests: [...completedDailies, ...newRestQuests, ...customQuests],
+      };
+    });
+
+    return result;
+  }, []);
+
+  const setTrainingDays = useCallback((days: WeekdayIndex[]): ActionResult => {
+    const uniqueSorted = Array.from(
+      new Set(
+        days.filter(
+          (d): d is WeekdayIndex =>
+            Number.isInteger(d) && d >= 0 && d <= 6,
+        ),
+      ),
+    ).sort((a, b) => a - b);
+
+    if (uniqueSorted.length === 0) {
+      return {
+        ok: false,
+        message: 'Elige al menos 1 día de entrenamiento.',
+      };
+    }
+
+    const todayIso = getTodayIsoDate();
+    setState((prev) => {
+      const nextDayType = getDailyDayType(
+        todayIso,
+        uniqueSorted,
+        prev.voluntaryRestDates,
+      );
+      let nextQuests = prev.quests;
+
+      if (nextDayType !== prev.dailyDayType) {
+        const completedDailies = prev.quests.filter(
+          (q) => q.isDaily && q.status === 'completed',
+        );
+        const customQuests = prev.quests.filter((q) => !q.isDaily);
+        const plan = generateDailyMissions({
+          dateIso: todayIso,
+          level: prev.player.level,
+          equipmentProfile: prev.player.equipmentProfile,
+          role: prev.player.role,
+          variant: prev.dailyQuestVariant,
+          trainingDays: uniqueSorted,
+          voluntaryRestDates: prev.voluntaryRestDates,
+        });
+        const usedIds = new Set(completedDailies.map((q) => q.id));
+        const uncompletedFresh = plan.quests.filter((q) => !usedIds.has(q.id));
+        nextQuests = [...completedDailies, ...uncompletedFresh, ...customQuests];
+      }
+
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        settings: {
+          ...prev.settings,
+          trainingDays: uniqueSorted,
+        },
+        dailyDayType: nextDayType,
+        quests: nextQuests,
+      };
+    });
+
+    return {
+      ok: true,
+      message: `Agenda guardada (${uniqueSorted.length} días/sem).`,
+    };
+  }, []);
+
+  const completeOnboarding = useCallback(
+    (input: Omit<OnboardingInput, 'todayIso'>): ActionResult => {
+      const todayIso = getTodayIsoDate();
+      const goalTargetDate = addDaysIso(todayIso, 90);
+      const cleanName = input.name.trim().slice(0, 28) || 'Cazador';
+      const cleanDays: WeekdayIndex[] =
+        input.trainingDays.length > 0
+          ? Array.from(new Set(input.trainingDays)).sort((a, b) => a - b)
+          : [1, 2, 3, 4, 5, 6];
+      const cleanInjuries = Array.from(new Set(input.injuries));
+      const biometrics: BiometricsProfile = {
+        sex: input.sex,
+        age: Math.max(12, Math.min(100, Math.round(input.age || 25))),
+        heightCm: Math.max(120, Math.min(230, Math.round(input.heightCm || 175))),
+        weightKg: Math.max(30, Math.min(250, input.weightKg || 72)),
+        targetWeightKg:
+          input.targetWeightKg && input.targetWeightKg > 0
+            ? input.targetWeightKg
+            : undefined,
+        activityFactor: Math.max(1.1, Math.min(2.3, input.activityFactor || 1.55)),
+        goal: input.goal,
+      };
+
+      setState((prev) => {
+        const completedDailies = prev.quests.filter(
+          (q) => q.isDaily && q.status === 'completed',
+        );
+        const customQuests = prev.quests.filter((q) => !q.isDaily);
+        const plan = generateDailyMissions({
+          dateIso: todayIso,
+          level: prev.player.level,
+          equipmentProfile: input.equipmentProfile,
+          role: input.role,
+          variant: 0,
+          trainingDays: cleanDays,
+          voluntaryRestDates: prev.voluntaryRestDates,
+        });
+        const usedIds = new Set(completedDailies.map((q) => q.id));
+        const freshDailies = plan.quests.filter((q) => !usedIds.has(q.id));
+
+        const nextWeightLog = [
+          ...prev.weightLog.filter((w) => w.date !== todayIso),
+          { date: todayIso, weightKg: biometrics.weightKg },
+        ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+
+        return {
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          player: {
+            ...prev.player,
+            name: cleanName,
+            role: input.role,
+            equipmentProfile: input.equipmentProfile,
+            biometrics,
+            injuries: cleanInjuries,
+            fitnessLevel: input.fitnessLevel,
+            onboardingCompleted: true,
+            goalTargetDate,
+          },
+          settings: {
+            ...prev.settings,
+            trainingDays: cleanDays,
+          },
+          quests: [...completedDailies, ...freshDailies, ...customQuests],
+          dailyDayType: plan.dayType,
+          dailyQuestVariant: 0,
+          weightLog: nextWeightLog,
+        };
+      });
+
+      return { ok: true, message: '¡Despertar completado! Programa de 90 días listo.' };
+    },
+    [],
+  );
+
+  const dismissOnboarding = useCallback((): void => {
+    setState((prev) => ({
+      ...prev,
+      updatedAt: new Date().toISOString(),
+      player: {
+        ...prev.player,
+        onboardingCompleted: true,
+      },
+    }));
+  }, []);
+
+  const updateInjuries = useCallback((injuries: InjuryArea[]): void => {
+    const clean = Array.from(new Set(injuries));
+    setState((prev) => ({
+      ...prev,
+      updatedAt: new Date().toISOString(),
+      player: {
+        ...prev.player,
+        injuries: clean,
+      },
+    }));
   }, []);
 
   const setPlayerName = useCallback((name: string): void => {
@@ -1165,6 +1467,12 @@ export function useSystemState() {
     setEquipmentProfile,
     setPlayerRole,
     setPlayerName,
+    regenerateDailyMissions,
+    takeRestDayToday,
+    setTrainingDays,
+    completeOnboarding,
+    dismissOnboarding,
+    updateInjuries,
     exportBackupJson,
     importBackupJson,
     resetProgress,

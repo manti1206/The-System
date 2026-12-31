@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -12,6 +12,10 @@ import { triggerLightHaptic, triggerSuccessHaptic, triggerWarningHaptic, useThem
 import {
   DAILY_XP_CAP,
   HUNTER_RANKS,
+  buildWeeklyQuestStrip,
+  formatCountdownHms,
+  getSecondsUntilMidnight,
+  getTodayIsoDate,
   type QuestDifficulty,
   type StatKey,
   type SystemState,
@@ -30,6 +34,8 @@ interface MissionsScreenProps {
   }) => { ok: boolean; message: string };
   onDeleteQuest: (questId: string) => void;
   onCompletePenaltyTask: () => { ok: boolean; message: string };
+  onRegenerateDaily: () => { ok: boolean; message: string };
+  onTakeRestDay: () => { ok: boolean; message: string };
 }
 
 const DAY_TYPE_LABELS = {
@@ -47,6 +53,8 @@ export function MissionsScreen({
   onAddHabit,
   onDeleteQuest,
   onCompletePenaltyTask,
+  onRegenerateDaily,
+  onTakeRestDay,
 }: MissionsScreenProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -55,11 +63,40 @@ export function MissionsScreen({
   const [difficulty, setDifficulty] = useState<QuestDifficulty>('E');
   const [stat, setStat] = useState<StatKey>('PER');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(() => getSecondsUntilMidnight());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setSecondsLeft(getSecondsUntilMidnight());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const dailyQuests = state.quests.filter((q) => q.isDaily);
   const customQuests = state.quests.filter((q) => !q.isDaily);
 
   const capRatio = Math.min(1, state.player.xpEarnedToday / DAILY_XP_CAP);
+  const todayIso = getTodayIsoDate();
+  const weeklyStrip = useMemo(
+    () =>
+      buildWeeklyQuestStrip({
+        todayIso,
+        quests: state.quests,
+        workouts: state.workouts,
+        focusSessions: state.focusSessions,
+        trainingDays: state.settings.trainingDays,
+        voluntaryRestDates: state.voluntaryRestDates,
+      }),
+    [
+      todayIso,
+      state.quests,
+      state.workouts,
+      state.focusSessions,
+      state.settings.trainingDays,
+      state.voluntaryRestDates,
+    ],
+  );
+  const isRestDay = state.dailyDayType === 'rest';
 
   const handleToggleQuest = (questId: string, completed: boolean) => {
     const res = completed
@@ -103,12 +140,88 @@ export function MissionsScreen({
     >
       <View style={styles.card}>
         <View style={styles.rowBetween}>
-          <Text style={styles.eyebrow}>MISIONES DIARIAS</Text>
-          <View style={styles.dayTag}>
-            <Text style={styles.dayTagText}>
-              {DAY_TYPE_LABELS[state.dailyDayType]}
-            </Text>
+          <Text style={styles.eyebrow}>INFO DE LA QUEST</Text>
+          <View style={styles.hudBadgesRow}>
+            <View style={styles.countdownBadge}>
+              <Ionicons name="time-outline" size={12} color={colors.textAccent} />
+              <Text style={styles.countdownText}>
+                {formatCountdownHms(secondsLeft)}
+              </Text>
+            </View>
+            <View style={styles.dayTag}>
+              <Text style={styles.dayTagText}>
+                {DAY_TYPE_LABELS[state.dailyDayType]}
+              </Text>
+            </View>
           </View>
+        </View>
+
+        <View style={styles.weekStrip}>
+          {weeklyStrip.map((day) => {
+            const dotColor =
+              day.status === 'done'
+                ? colors.success
+                : day.status === 'partial'
+                  ? colors.warning
+                  : day.status === 'pending'
+                    ? colors.accent
+                    : day.status === 'missed'
+                      ? colors.danger
+                      : colors.textMuted;
+            const iconName =
+              day.status === 'done'
+                ? 'checkmark'
+                : day.status === 'rest'
+                  ? 'moon-outline'
+                  : day.status === 'missed'
+                    ? 'close'
+                    : day.status === 'partial'
+                      ? 'ellipse'
+                      : day.status === 'pending'
+                        ? 'radio-button-off'
+                        : 'remove-outline';
+            return (
+              <View
+                key={day.dateIso}
+                style={[
+                  styles.weekDayCell,
+                  day.isToday && styles.weekDayCellToday,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.weekDayLabel,
+                    day.isToday && { color: colors.accent },
+                  ]}
+                >
+                  {day.label}
+                </Text>
+                <View
+                  style={[
+                    styles.weekDotWrap,
+                    {
+                      borderColor:
+                        day.status === 'future'
+                          ? colors.border
+                          : dotColor,
+                      backgroundColor:
+                        day.status === 'done'
+                          ? 'rgba(34, 229, 139, 0.16)'
+                          : day.isToday
+                            ? colors.primarySoft
+                            : colors.surfaceElevated,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={iconName}
+                    size={12}
+                    color={day.status === 'future' ? colors.textMuted : dotColor}
+                  />
+                </View>
+              </View>
+            );
+          })}
         </View>
 
         <View style={styles.barHeader}>
@@ -128,6 +241,46 @@ export function MissionsScreen({
               },
             ]}
           />
+        </View>
+
+        <View style={styles.hudActionsRow}>
+          <Pressable
+            style={styles.hudActionBtn}
+            onPress={() => {
+              const res = onRegenerateDaily();
+              setFeedback(res.message);
+              void triggerLightHaptic(state.settings.hapticsEnabled);
+            }}
+          >
+            <Ionicons name="refresh-outline" size={14} color={colors.accent} />
+            <Text style={styles.hudActionText}>Regenerar Quest</Text>
+          </Pressable>
+          <Pressable
+            style={[
+              styles.hudActionBtn,
+              isRestDay && styles.hudActionBtnDisabled,
+            ]}
+            disabled={isRestDay}
+            onPress={() => {
+              const res = onTakeRestDay();
+              setFeedback(res.message);
+              void triggerLightHaptic(state.settings.hapticsEnabled);
+            }}
+          >
+            <Ionicons
+              name="moon-outline"
+              size={14}
+              color={isRestDay ? colors.textSecondary : colors.textAccent}
+            />
+            <Text
+              style={[
+                styles.hudActionText,
+                isRestDay && { color: colors.textSecondary },
+              ]}
+            >
+              {isRestDay ? 'Descansando hoy' : 'Descansar hoy'}
+            </Text>
+          </Pressable>
         </View>
 
         {feedback ? <Text style={styles.feedback}>{feedback}</Text> : null}
@@ -180,9 +333,17 @@ export function MissionsScreen({
                   </Text>
                 </View>
                 <Text style={styles.questDesc}>{quest.description}</Text>
-                <Text style={styles.rewardText}>
-                  +{quest.expReward} XP · +{quest.goldReward} monedas
-                </Text>
+                <View style={styles.questMetaRow}>
+                  <Text style={styles.rewardText}>
+                    +{quest.expReward} XP · +{quest.goldReward} monedas
+                  </Text>
+                  {quest.targetCount ? (
+                    <Text style={styles.progressTag}>
+                      [{completed ? quest.targetCount : 0}/{quest.targetCount}
+                      {quest.unitLabel ? ` ${quest.unitLabel}` : ''}]
+                    </Text>
+                  ) : null}
+                </View>
               </View>
               <Pressable
                 style={[styles.completeBtn, completed && styles.completeBtnDone]}
@@ -372,9 +533,101 @@ const createStyles = (colors: ThemePalette) => StyleSheet.create({
     paddingVertical: 4,
   },
   dayTagText: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
     color: colors.primary,
+  },
+  hudBadgesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  countdownBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.glowBorder,
+    borderWidth: 1,
+    borderRadius: theme.radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  countdownText: {
+    ...theme.typography.mono,
+    fontSize: 10,
+    color: colors.textAccent,
+  },
+  weekStrip: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 4,
+  },
+  weekDayCell: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 6,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  weekDayCellToday: {
+    borderColor: colors.accent,
+    backgroundColor: colors.primarySoft,
+  },
+  weekDayLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.textSecondary,
+  },
+  weekDotWrap: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hudActionsRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+  },
+  hudActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.glowBorder,
+    borderRadius: theme.radius.md,
+    backgroundColor: colors.surfaceElevated,
+    paddingVertical: 8,
+  },
+  hudActionBtnDisabled: {
+    opacity: 1,
+    borderColor: colors.border,
+  },
+  hudActionText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  questMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  progressTag: {
+    ...theme.typography.mono,
+    fontSize: 10,
+    color: colors.textAccent,
+    backgroundColor: colors.primarySoft,
+    borderRadius: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
   },
   barHeader: {
     flexDirection: 'row',

@@ -17,6 +17,7 @@ import {
   FocusScreen,
   ManualScreen,
   MissionsScreen,
+  OnboardingScreen,
   SettingsScreen,
   ShopAndGatesScreen,
   StatusScreen,
@@ -50,10 +51,15 @@ function AppShell({ system, updater }: AppShellProps) {
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [activeTab, setActiveTab] = useState<TabKey>('status');
-  const [overlay, setOverlay] = useState<'none' | 'manual' | 'calendar'>('none');
+  const [overlay, setOverlay] = useState<
+    'none' | 'manual' | 'calendar' | 'onboarding'
+  >('none');
 
   const manualOpen = overlay === 'manual';
   const calendarOpen = overlay === 'calendar';
+  const showOnboarding =
+    overlay === 'onboarding' ||
+    (system.hydrated && system.state.player.onboardingCompleted === false);
 
   const showUpdateModal =
     updater.result?.status === 'update-available' && !updater.dismissed;
@@ -80,6 +86,29 @@ function AppShell({ system, updater }: AppShellProps) {
     setOverlay((prev) => (prev === 'calendar' ? 'none' : 'calendar'));
     void triggerLightHaptic(system.state.settings.hapticsEnabled);
   };
+
+  if (showOnboarding) {
+    return (
+      <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
+        <StatusBar style="light" />
+        <OnboardingScreen
+          state={system.state}
+          isRevisit={overlay === 'onboarding'}
+          onComplete={(input) => {
+            const res = system.completeOnboarding(input);
+            setOverlay('none');
+            return res;
+          }}
+          onDismiss={() => {
+            if (system.state.player.onboardingCompleted === false) {
+              system.dismissOnboarding();
+            }
+            setOverlay('none');
+          }}
+        />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
@@ -182,6 +211,8 @@ function AppShell({ system, updater }: AppShellProps) {
             onAddHabit={system.addCustomHabit}
             onDeleteQuest={system.deleteQuest}
             onCompletePenaltyTask={system.completePenaltyTask}
+            onRegenerateDaily={system.regenerateDailyMissions}
+            onTakeRestDay={system.takeRestDayToday}
           />
         ) : null}
 
@@ -227,6 +258,9 @@ function AppShell({ system, updater }: AppShellProps) {
             onSetEquipment={system.setEquipmentProfile}
             onSetRole={system.setPlayerRole}
             onSetName={system.setPlayerName}
+            onSetTrainingDays={system.setTrainingDays}
+            onUpdateInjuries={system.updateInjuries}
+            onOpenOnboarding={() => setOverlay('onboarding')}
             onExportBackup={system.exportBackupJson}
             onImportBackup={system.importBackupJson}
             onResetProgress={system.resetProgress}

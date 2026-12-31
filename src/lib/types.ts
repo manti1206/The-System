@@ -34,6 +34,8 @@ export type TrainingGoal =
 
 export type PlayerRole = 'general' | 'student';
 export type BiologicalSex = 'male' | 'female';
+export type InjuryArea = 'rodillas' | 'espalda_baja' | 'hombros' | 'impacto';
+export type FitnessLevel = 'beginner' | 'intermediate' | 'advanced';
 
 export type GearBonus =
   | { type: 'flatXp'; value: number }
@@ -72,6 +74,8 @@ export interface Quest {
   priority: QuestPriority;
   status: QuestStatus;
   progress: number;
+  targetCount?: number;
+  unitLabel?: string;
   expReward: number;
   goldReward: number;
   statPointsReward: number;
@@ -114,6 +118,7 @@ export interface BiometricsProfile {
   age: number;
   heightCm: number;
   weightKg: number;
+  targetWeightKg?: number;
   waistCm?: number;
   activityFactor: number;
   goal: TrainingGoal;
@@ -178,6 +183,10 @@ export interface PlayerProfile {
   xpEarnedDate: string | null;
   xpEarnedToday: number;
   biometrics?: BiometricsProfile;
+  injuries?: InjuryArea[];
+  fitnessLevel?: FitnessLevel;
+  onboardingCompleted?: boolean;
+  goalTargetDate?: string;
 }
 
 export type DailyDayType = 'training' | 'light' | 'rest';
@@ -187,6 +196,8 @@ export interface WeightEntry {
   weightKg: number;
 }
 
+export type WeekdayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
 export type ThemeId = 'cian' | 'violeta' | 'rojo' | 'dorado' | 'esmeralda';
 
 export interface SystemSettings {
@@ -194,6 +205,7 @@ export interface SystemSettings {
   restTimerSeconds: number;
   hapticsEnabled: boolean;
   themeId: ThemeId;
+  trainingDays?: WeekdayIndex[];
 }
 
 export interface PenaltyState {
