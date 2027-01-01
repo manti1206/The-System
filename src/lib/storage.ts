@@ -26,6 +26,7 @@ import {
 } from './xp';
 
 export const STORAGE_KEY = 'the_system_state_v1';
+export const PRE_UPDATE_BACKUP_KEY = 'the_system_pre_update_backup_v1';
 export const CURRENT_SCHEMA_VERSION = 1;
 
 export interface SystemState {

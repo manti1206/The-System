@@ -17,8 +17,10 @@ import {
   triggerWarningHaptic,
   useTheme,
 } from '../hooks';
+import type { UpdateDownloadState } from '../hooks';
 import {
   INJURY_LABELS,
+  formatBytesToMb,
   type EquipmentProfile,
   type InjuryArea,
   type PlayerRole,
@@ -36,8 +38,15 @@ interface SettingsScreenProps {
   checkingUpdate: boolean;
   updateResult: UpdateCheckResult | null;
   updateOpenError: string | null;
+  downloadState: UpdateDownloadState;
+  downloadProgress: number;
+  downloadedBytes: number;
+  totalBytes: number;
+  updateStatusMessage: string | null;
   onCheckUpdates: () => Promise<void>;
   onOpenDownload: () => Promise<void>;
+  onInstallInApp: () => Promise<void>;
+  onCancelDownload: () => Promise<void>;
   onUpdateSettings: (partial: Partial<SystemSettings>) => void;
   onSetEquipment: (profile: EquipmentProfile) => void;
   onSetRole: (role: PlayerRole) => void;
@@ -92,8 +101,15 @@ export function SettingsScreen({
   checkingUpdate,
   updateResult,
   updateOpenError,
+  downloadState,
+  downloadProgress,
+  downloadedBytes,
+  totalBytes,
+  updateStatusMessage,
   onCheckUpdates,
   onOpenDownload,
+  onInstallInApp,
+  onCancelDownload,
   onUpdateSettings,
   onSetEquipment,
   onSetRole,
@@ -677,12 +693,70 @@ export function SettingsScreen({
             <Text style={styles.updateTitle}>
               Nueva versión disponible: {updateResult.latestVersion}
             </Text>
-            <Pressable
-              style={styles.downloadBtn}
-              onPress={() => void onOpenDownload()}
-            >
-              <Text style={styles.downloadBtnText}>Descargar APK</Text>
-            </Pressable>
+            <Text style={styles.toggleDesc}>
+              Se guarda un respaldo local automático antes de actualizar.
+            </Text>
+
+            {downloadState === 'backing-up' ||
+            downloadState === 'downloading' ||
+            downloadState === 'installing' ? (
+              <View style={{ gap: 6 }}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.toggleDesc}>
+                    {downloadState === 'backing-up'
+                      ? 'Respaldando datos...'
+                      : downloadState === 'installing'
+                        ? 'Abriendo instalador...'
+                        : `${Math.round(downloadProgress * 100)}%`}
+                  </Text>
+                  {totalBytes > 0 ? (
+                    <Text style={styles.versionText}>
+                      {formatBytesToMb(downloadedBytes)} /{' '}
+                      {formatBytesToMb(totalBytes)}
+                    </Text>
+                  ) : null}
+                </View>
+                <View style={styles.updateBarTrack}>
+                  <View
+                    style={[
+                      styles.updateBarFill,
+                      {
+                        width: `${Math.min(100, Math.round(downloadProgress * 100))}%`,
+                      },
+                    ]}
+                  />
+                </View>
+                {downloadState === 'downloading' ? (
+                  <Pressable
+                    style={styles.secondaryBtnFull}
+                    onPress={() => void onCancelDownload()}
+                  >
+                    <Text style={styles.secondaryBtnText}>Cancelar</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : (
+              <Pressable
+                style={styles.downloadBtn}
+                onPress={() => void onInstallInApp()}
+              >
+                <Text style={styles.downloadBtnText}>
+                  Actualizar dentro de la app
+                </Text>
+              </Pressable>
+            )}
+
+            {updateStatusMessage ? (
+              <Text style={styles.feedbackText}>{updateStatusMessage}</Text>
+            ) : null}
+
+            {updateOpenError ? (
+              <Pressable onPress={() => void onOpenDownload()}>
+                <Text style={styles.fallbackLinkText}>
+                  Abrir enlace externo (respaldo)
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
 
@@ -1026,6 +1100,26 @@ const createStyles = (colors: ThemePalette) => StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: colors.bg,
+  },
+  updateBarTrack: {
+    height: 8,
+    borderRadius: theme.radius.pill,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.glowBorder,
+    overflow: 'hidden',
+  },
+  updateBarFill: {
+    height: '100%',
+    borderRadius: theme.radius.pill,
+    backgroundColor: colors.accent,
+  },
+  fallbackLinkText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.textAccent,
+    textDecorationLine: 'underline',
+    textAlign: 'center',
   },
   dangerBtnOutline: {
     borderWidth: 1,

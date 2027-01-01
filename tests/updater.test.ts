@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   checkForAppUpdate,
+  classifyUpdateKind,
+  computeDownloadProgress,
+  formatBytesToMb,
   isNewerVersion,
   parseSemver,
   type FetchLike,
@@ -36,6 +39,23 @@ describe('parseSemver and isNewerVersion', () => {
     assert.equal(isNewerVersion('0.1.0', 'v0.1.0-b4', 4), false);
     assert.equal(isNewerVersion('0.1.0-b2', 'v0.1.0-b3'), true);
     assert.equal(isNewerVersion('0.1.0', 'not-a-version'), false);
+  });
+
+  it('classifies update kind and formats download progress', () => {
+    assert.equal(classifyUpdateKind('0.2.0', 'v1.0.0'), 'major');
+    assert.equal(classifyUpdateKind('0.2.0', 'v0.3.0'), 'minor');
+    assert.equal(classifyUpdateKind('0.2.0', 'v0.2.1'), 'patch');
+    assert.equal(classifyUpdateKind('0.2.0', 'v0.2.0-b12', 10), 'build');
+    assert.equal(classifyUpdateKind('0.2.0', 'v0.2.0-b10', 10), null);
+
+    assert.equal(computeDownloadProgress(0, 100), 0);
+    assert.equal(computeDownloadProgress(50, 0), 0);
+    assert.equal(computeDownloadProgress(50, 100), 0.5);
+    assert.equal(computeDownloadProgress(150, 100), 1);
+
+    assert.equal(formatBytesToMb(0), '0.0 MB');
+    assert.equal(formatBytesToMb(5 * 1024 * 1024), '5.0 MB');
+    assert.equal(formatBytesToMb(12.4 * 1024 * 1024), '12.4 MB');
   });
 });
 

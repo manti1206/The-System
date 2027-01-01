@@ -12,7 +12,11 @@ import {
   useSystemState,
   useTheme,
 } from './src/hooks';
-import type { ManualTargetTab } from './src/lib';
+import {
+  classifyUpdateKind,
+  formatBytesToMb,
+  type ManualTargetTab,
+} from './src/lib';
 import {
   CalendarScreen,
   FocusScreen,
@@ -253,8 +257,17 @@ function AppShell({ system, updater }: AppShellProps) {
             checkingUpdate={updater.checking}
             updateResult={updater.result}
             updateOpenError={updater.openError}
+            downloadState={updater.downloadState}
+            downloadProgress={updater.downloadProgress}
+            downloadedBytes={updater.downloadedBytes}
+            totalBytes={updater.totalBytes}
+            updateStatusMessage={updater.statusMessage}
             onCheckUpdates={async () => updater.checkNow(true)}
             onOpenDownload={updater.openDownload}
+            onInstallInApp={() =>
+              updater.installUpdateInApp(system.exportBackupJson())
+            }
+            onCancelDownload={updater.cancelDownload}
             onUpdateSettings={system.updateSettings}
             onSetEquipment={system.setEquipmentProfile}
             onSetRole={system.setPlayerRole}
@@ -303,7 +316,16 @@ function AppShell({ system, updater }: AppShellProps) {
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalEyebrow}>ACTUALIZACIÓN DEL SISTEMA</Text>
+            <Text style={styles.modalEyebrow}>
+              {updater.result?.status === 'update-available' &&
+              classifyUpdateKind(
+                updater.currentVersion,
+                updater.result.latestVersion,
+                updater.currentBuild,
+              ) === 'build'
+                ? 'ACTUALIZACIÓN RÁPIDA'
+                : 'ACTUALIZACIÓN DEL SISTEMA'}
+            </Text>
             <Text style={styles.modalTitle}>
               {updater.result?.status === 'update-available'
                 ? updater.result.releaseName
@@ -313,25 +335,85 @@ function AppShell({ system, updater }: AppShellProps) {
               {updater.result?.status === 'update-available' &&
               updater.result.releaseNotes.trim().length > 0
                 ? updater.result.releaseNotes.slice(0, 260)
-                : 'Hay una nueva versión disponible en GitHub Releases.'}
+                : 'Nueva mejora disponible. Se acopla sobre tu app actual.'}
             </Text>
-            {updater.openError ? (
-              <Text style={styles.modalError}>{updater.openError}</Text>
-            ) : null}
-            <View style={styles.modalActions}>
-              <Pressable
-                style={styles.modalSecondaryBtn}
-                onPress={updater.dismissBanner}
-              >
-                <Text style={styles.modalSecondaryText}>Más tarde</Text>
-              </Pressable>
-              <Pressable
-                style={styles.modalPrimaryBtn}
-                onPress={() => void updater.openDownload()}
-              >
-                <Text style={styles.modalPrimaryText}>Descargar APK</Text>
-              </Pressable>
-            </View>
+            <Text style={styles.modalSafeNote}>
+              Se crea un respaldo local automático. Tus datos no se pierden.
+            </Text>
+
+            {updater.downloadState === 'backing-up' ||
+            updater.downloadState === 'downloading' ||
+            updater.downloadState === 'installing' ? (
+              <View style={styles.modalProgressWrap}>
+                <View style={styles.modalProgressRow}>
+                  <Text style={styles.modalSafeNote}>
+                    {updater.downloadState === 'backing-up'
+                      ? 'Guardando respaldo...'
+                      : updater.downloadState === 'installing'
+                        ? 'Abriendo instalador...'
+                        : `${Math.round(updater.downloadProgress * 100)}%`}
+                  </Text>
+                  {updater.totalBytes > 0 ? (
+                    <Text style={styles.modalSafeNote}>
+                      {formatBytesToMb(updater.downloadedBytes)} /{' '}
+                      {formatBytesToMb(updater.totalBytes)}
+                    </Text>
+                  ) : null}
+                </View>
+                <View style={styles.modalBarTrack}>
+                  <View
+                    style={[
+                      styles.modalBarFill,
+                      {
+                        width: `${Math.min(100, Math.round(updater.downloadProgress * 100))}%`,
+                      },
+                    ]}
+                  />
+                </View>
+                {updater.downloadState === 'downloading' ? (
+                  <Pressable
+                    style={styles.modalSecondaryBtn}
+                    onPress={() => void updater.cancelDownload()}
+                  >
+                    <Text style={styles.modalSecondaryText}>Cancelar</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : (
+              <>
+                {updater.statusMessage ? (
+                  <Text style={styles.modalSafeNote}>
+                    {updater.statusMessage}
+                  </Text>
+                ) : null}
+                {updater.openError ? (
+                  <View style={{ gap: 6 }}>
+                    <Text style={styles.modalError}>{updater.openError}</Text>
+                    <Pressable onPress={() => void updater.openDownload()}>
+                      <Text style={styles.modalFallbackLink}>
+                        Abrir enlace externo
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+                <View style={styles.modalActions}>
+                  <Pressable
+                    style={styles.modalSecondaryBtn}
+                    onPress={updater.dismissBanner}
+                  >
+                    <Text style={styles.modalSecondaryText}>Más tarde</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.modalPrimaryBtn}
+                    onPress={() =>
+                      void updater.installUpdateInApp(system.exportBackupJson())
+                    }
+                  >
+                    <Text style={styles.modalPrimaryText}>Actualizar aquí</Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
           </View>
         </View>
       </Modal>
@@ -494,6 +576,39 @@ const createStyles = (colors: ThemePalette) =>
     modalError: {
       fontSize: 12,
       color: colors.danger,
+    },
+    modalSafeNote: {
+      fontSize: 11,
+      color: colors.textAccent,
+    },
+    modalProgressWrap: {
+      gap: 8,
+      marginTop: 4,
+    },
+    modalProgressRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    modalBarTrack: {
+      height: 8,
+      borderRadius: theme.radius.pill,
+      backgroundColor: colors.bg,
+      borderWidth: 1,
+      borderColor: colors.glowBorder,
+      overflow: 'hidden',
+    },
+    modalBarFill: {
+      height: '100%',
+      borderRadius: theme.radius.pill,
+      backgroundColor: colors.accent,
+    },
+    modalFallbackLink: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textAccent,
+      textDecorationLine: 'underline',
+      textAlign: 'center',
     },
     modalActions: {
       flexDirection: 'row',

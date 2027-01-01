@@ -19,6 +19,9 @@
     "android": {
       "package": "com.manti1206.thesystem",
       "versionCode": 1,
+      "permissions": [
+        "REQUEST_INSTALL_PACKAGES"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#050814",
         "foregroundImage": "./assets/android-icon-foreground.png"

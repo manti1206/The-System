@@ -50,6 +50,8 @@ export type UpdateErrorReason =
   | 'invalid-response'
   | 'network';
 
+export type UpdateKind = 'major' | 'minor' | 'patch' | 'build';
+
 export type UpdateCheckResult =
   | {
       status: 'update-available';
@@ -158,6 +160,45 @@ export function isNewerVersion(
   }
 
   return false;
+}
+
+export function classifyUpdateKind(
+  currentVersion: string,
+  latestVersion: string,
+  currentBuild?: number,
+): UpdateKind | null {
+  if (!isNewerVersion(currentVersion, latestVersion, currentBuild)) {
+    return null;
+  }
+  const current = parseSemver(currentVersion);
+  const latest = parseSemver(latestVersion);
+  if (!current || !latest) return null;
+
+  if (latest.major > current.major) return 'major';
+  if (latest.minor > current.minor) return 'minor';
+  if (latest.patch > current.patch) return 'patch';
+  return 'build';
+}
+
+export function computeDownloadProgress(
+  bytesWritten: number,
+  totalBytesExpected: number,
+): number {
+  if (
+    !Number.isFinite(bytesWritten) ||
+    !Number.isFinite(totalBytesExpected) ||
+    totalBytesExpected <= 0 ||
+    bytesWritten <= 0
+  ) {
+    return 0;
+  }
+  return Math.round(Math.min(1, bytesWritten / totalBytesExpected) * 1000) / 1000;
+}
+
+export function formatBytesToMb(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0.0 MB';
+  const mb = bytes / (1024 * 1024);
+  return `${mb.toFixed(1)} MB`;
 }
 
 export function findApkAssetUrl(
