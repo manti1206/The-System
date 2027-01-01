@@ -50,6 +50,16 @@ describe('training utilities', () => {
       assert.ok(ex.primaryMuscles.length >= 1, `${ex.id} missing primaryMuscles`);
       assert.ok(ex.howToSteps.length >= 3, `${ex.id} missing howToSteps`);
       assert.ok(ex.proTip.trim().length > 0, `${ex.id} missing proTip`);
+      assert.ok(ex.start_desc.trim().length > 0, `${ex.id} missing start_desc`);
+      assert.ok(ex.end_desc.trim().length > 0, `${ex.id} missing end_desc`);
+      assert.ok(
+        ex.target_muscles_primary.length >= 1,
+        `${ex.id} missing target_muscles_primary`,
+      );
+      assert.ok(
+        Array.isArray(ex.target_muscles_secondary),
+        `${ex.id} missing target_muscles_secondary`,
+      );
       assert.ok(ex.defaultSets >= 1, `${ex.id} invalid defaultSets`);
       assert.ok(ex.poseType.length > 0, `${ex.id} missing poseType`);
     }

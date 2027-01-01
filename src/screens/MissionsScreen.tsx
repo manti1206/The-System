@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -8,6 +10,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { SystemGeneratingOverlay } from '../components/SystemGeneratingOverlay';
 import { triggerLightHaptic, triggerSuccessHaptic, triggerWarningHaptic, useTheme } from '../hooks';
 import {
   DAILY_XP_CAP,
@@ -58,12 +62,16 @@ export function MissionsScreen({
 }: MissionsScreenProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
 
   const [title, setTitle] = useState('');
   const [difficulty, setDifficulty] = useState<QuestDifficulty>('E');
   const [stat, setStat] = useState<StatKey>('PER');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(() => getSecondsUntilMidnight());
+  const [regenerating, setRegenerating] = useState(false);
+  const regenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const haloAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -72,7 +80,58 @@ export function MissionsScreen({
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (regenTimerRef.current) clearTimeout(regenTimerRef.current);
+    };
+  }, []);
+
   const dailyQuests = state.quests.filter((q) => q.isDaily);
+  const hasActiveDaily = dailyQuests.some((q) => q.status !== 'completed');
+
+  useEffect(() => {
+    if (!hasActiveDaily) {
+      haloAnim.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(haloAnim, {
+          toValue: 1,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(haloAnim, {
+          toValue: 0,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [hasActiveDaily, haloAnim]);
+
+  const haloOpacity = haloAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.22, 0.88],
+  });
+
+  const handleRegenerateWithOverlay = () => {
+    setRegenerating(true);
+    void triggerLightHaptic(state.settings.hapticsEnabled);
+    if (regenTimerRef.current) clearTimeout(regenTimerRef.current);
+
+    regenTimerRef.current = setTimeout(() => {
+      regenTimerRef.current = null;
+      const res = onRegenerateDaily();
+      setFeedback(res.message);
+      setRegenerating(false);
+      void triggerSuccessHaptic(state.settings.hapticsEnabled);
+    }, 600);
+  };
   const customQuests = state.quests.filter((q) => !q.isDaily);
 
   const capRatio = Math.min(1, state.player.xpEarnedToday / DAILY_XP_CAP);
@@ -138,7 +197,37 @@ export function MissionsScreen({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.card}>
+      <View style={[styles.card, { overflow: 'hidden', position: 'relative' }]}>
+        <Svg
+          width="100%"
+          height="100%"
+          preserveAspectRatio="none"
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        >
+          <Defs>
+            <LinearGradient id={`qhud-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+              <Stop offset="0%" stopColor={colors.primarySoft} stopOpacity="1" />
+              <Stop offset="55%" stopColor={colors.surface} stopOpacity="0.98" />
+              <Stop offset="100%" stopColor={colors.bg} stopOpacity="1" />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#qhud-${uid})`} />
+        </Svg>
+        {hasActiveDaily ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                borderRadius: theme.radius.lg,
+                borderWidth: 1.6,
+                borderColor: colors.accent,
+                opacity: haloOpacity,
+              },
+            ]}
+          />
+        ) : null}
         <View style={styles.rowBetween}>
           <Text style={styles.eyebrow}>INFO DE LA QUEST</Text>
           <View style={styles.hudBadgesRow}>
@@ -246,11 +335,7 @@ export function MissionsScreen({
         <View style={styles.hudActionsRow}>
           <Pressable
             style={styles.hudActionBtn}
-            onPress={() => {
-              const res = onRegenerateDaily();
-              setFeedback(res.message);
-              void triggerLightHaptic(state.settings.hapticsEnabled);
-            }}
+            onPress={handleRegenerateWithOverlay}
           >
             <Ionicons name="refresh-outline" size={14} color={colors.accent} />
             <Text style={styles.hudActionText}>Regenerar Quest</Text>
@@ -492,6 +577,12 @@ export function MissionsScreen({
           })
         )}
       </View>
+
+      <SystemGeneratingOverlay
+        visible={regenerating}
+        title="GENERANDO..."
+        subtitle="Recalibrando Quest Diaria..."
+      />
     </ScrollView>
   );
 }

@@ -1,6 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,8 +14,10 @@ import {
 } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
 import { BmiScaleBar } from '../components/BmiScaleBar';
-import { ExercisePoseSvg } from '../components/ExercisePoseSvg';
+import { ExercisePoseViewer } from '../components/ExercisePoseViewer';
 import { MuscleMapSvg } from '../components/MuscleMapSvg';
+import { ProgramCardArt } from '../components/ProgramCardArt';
+import { SystemGeneratingOverlay } from '../components/SystemGeneratingOverlay';
 import {
   triggerLightHaptic,
   triggerSuccessHaptic,
@@ -40,10 +45,12 @@ import {
   isProgramUnlocked,
   type BiologicalSex,
   type BiometricsProfile,
+  type HunterRank,
   type MuscleFilterKey,
   type ProgramDay,
   type SystemState,
   type TrainingGoal,
+  type TrainingProgram,
 } from '../lib';
 import { theme, type ThemePalette } from '../theme';
 
@@ -94,25 +101,56 @@ function SetHexagon({
   surface: string;
   onPress?: () => void;
 }) {
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const prevFilledRef = useRef(filled);
+
+  useEffect(() => {
+    if (filled && !prevFilledRef.current) {
+      scaleAnim.setValue(0.86);
+      Animated.sequence([
+        Animated.spring(scaleAnim, {
+          toValue: 1.24,
+          friction: 4,
+          tension: 160,
+          useNativeDriver: true,
+        }),
+        Animated.spring(scaleAnim, {
+          toValue: 1,
+          friction: 5,
+          tension: 120,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+    prevFilledRef.current = filled;
+  }, [filled, scaleAnim]);
+
   return (
-    <Pressable onPress={onPress} style={hexStyles.wrap}>
-      <Svg width={42} height={44} viewBox="0 0 42 44">
-        <Polygon
-          points="21,2 39,12 39,32 21,42 3,32 3,12"
-          fill={filled ? accent : surface}
-          fillOpacity={filled ? 0.9 : 1}
-          stroke={filled ? accent : border}
-          strokeWidth={isAdd ? 1.5 : 2}
-          strokeDasharray={isAdd ? '4 3' : undefined}
-        />
-      </Svg>
-      <View style={hexStyles.center}>
-        {isAdd ? (
-          <Ionicons name="add" size={18} color={accent} />
-        ) : filled ? (
-          <Ionicons name="checkmark" size={18} color="#050814" />
-        ) : null}
-      </View>
+    <Pressable onPress={onPress}>
+      <Animated.View
+        style={[
+          hexStyles.wrap,
+          { transform: [{ scale: scaleAnim }] },
+        ]}
+      >
+        <Svg width={42} height={44} viewBox="0 0 42 44">
+          <Polygon
+            points="21,2 39,12 39,32 21,42 3,32 3,12"
+            fill={filled ? accent : surface}
+            fillOpacity={filled ? 0.94 : 1}
+            stroke={filled ? accent : border}
+            strokeWidth={isAdd ? 1.5 : 2}
+            strokeDasharray={isAdd ? '4 3' : undefined}
+          />
+        </Svg>
+        <View style={hexStyles.center}>
+          {isAdd ? (
+            <Ionicons name="add" size={18} color={accent} />
+          ) : filled ? (
+            <Ionicons name="checkmark" size={18} color="#050814" />
+          ) : null}
+        </View>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -185,9 +223,57 @@ export function TrainingScreen({
   const [restRunning, setRestRunning] = useState(false);
 
   // Programs UI
-  const [expandedProgId, setExpandedProgId] = useState<string>(
-    TRAINING_PROGRAMS[0]?.id ?? 'prog-e-basic',
-  );
+  const [showAllProgramsGrid, setShowAllProgramsGrid] = useState(false);
+  const [detailProgram, setDetailProgram] = useState<TrainingProgram | null>(null);
+  const [selectedFreq, setSelectedFreq] = useState<3 | 4 | 5>(4);
+  const [generating, setGenerating] = useState(false);
+  const genTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Animations
+  const tabAnim = useRef(new Animated.Value(1)).current;
+  const exSlideAnim = useRef(new Animated.Value(0)).current;
+  const exFadeAnim = useRef(new Animated.Value(1)).current;
+  const prevExIndexRef = useRef(0);
+
+  useEffect(() => {
+    tabAnim.setValue(0);
+    Animated.timing(tabAnim, {
+      toValue: 1,
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [subTab, tabAnim]);
+
+  useEffect(() => {
+    const idx = activeQueue.findIndex((e) => e.id === currentExercise.id);
+    const dir = idx >= prevExIndexRef.current ? 1 : -1;
+    prevExIndexRef.current = Math.max(0, idx);
+
+    exSlideAnim.setValue(dir * 26);
+    exFadeAnim.setValue(0.25);
+    Animated.parallel([
+      Animated.timing(exSlideAnim, {
+        toValue: 0,
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(exFadeAnim, {
+        toValue: 1,
+        duration: 220,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [currentExercise.id, activeQueue, exSlideAnim, exFadeAnim]);
+
+  useEffect(() => {
+    return () => {
+      if (genTimerRef.current) {
+        clearTimeout(genTimerRef.current);
+      }
+    };
+  }, []);
 
   // Library UI
   const userInjuries = state.player.injuries ?? [];
@@ -371,16 +457,42 @@ export function TrainingScreen({
   };
 
   const handleStartProgramDay = (progName: string, day: ProgramDay) => {
-    const ids = day.slots.map((s) => s.exerciseId);
-    setQueueIds(ids);
-    setActiveProgramLabel(`${progName} · Día ${day.dayNumber}`);
-    if (ids[0]) setSelectedExId(ids[0]);
-    setSessionSec(0);
-    setSessionRunning(true);
-    setSubTab('session');
-    setFeedback(`Sesión iniciada: ${progName} — Día ${day.dayNumber}`);
-    void triggerSuccessHaptic(state.settings.hapticsEnabled);
+    setGenerating(true);
+    void triggerLightHaptic(state.settings.hapticsEnabled);
+    if (genTimerRef.current) clearTimeout(genTimerRef.current);
+
+    genTimerRef.current = setTimeout(() => {
+      genTimerRef.current = null;
+      const ids = day.slots.map((s) => s.exerciseId);
+      setQueueIds(ids);
+      setActiveProgramLabel(`${progName} · Día ${day.dayNumber}`);
+      if (ids[0]) setSelectedExId(ids[0]);
+      setSessionSec(0);
+      setSessionRunning(true);
+      setDetailProgram(null);
+      setGenerating(false);
+      setSubTab('session');
+      setFeedback(`Sesión iniciada: ${progName} — Día ${day.dayNumber}`);
+      void triggerSuccessHaptic(state.settings.hapticsEnabled);
+    }, 600);
   };
+
+  const openProgramDetail = (prog: TrainingProgram) => {
+    const freq = prog.daysPerWeek <= 3 ? 3 : prog.daysPerWeek === 4 ? 4 : 5;
+    setSelectedFreq(freq);
+    setDetailProgram(prog);
+    void triggerLightHaptic(state.settings.hapticsEnabled);
+  };
+
+  const rankedProgramGroups = useMemo(() => {
+    const order: readonly HunterRank[] = ['S', 'A', 'B', 'C', 'D', 'E'];
+    return order
+      .map((rank) => ({
+        rank,
+        programs: TRAINING_PROGRAMS.filter((p) => p.rank === rank),
+      }))
+      .filter((group) => group.programs.length > 0);
+  }, []);
 
   const handleSaveBio = () => {
     onUpdateBiometrics(bioProfile);
@@ -429,7 +541,20 @@ export function TrainingScreen({
 
       {/* ==================== TAB 1: SESIÓN ACTIVA ==================== */}
       {subTab === 'session' ? (
-        <>
+        <Animated.View
+          style={{
+            gap: theme.spacing.md,
+            opacity: tabAnim,
+            transform: [
+              {
+                translateY: tabAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [10, 0],
+                }),
+              },
+            ],
+          }}
+        >
           {/* Active session timer bar */}
           <View style={styles.sessionBar}>
             <View style={styles.rowGap}>
@@ -489,11 +614,21 @@ export function TrainingScreen({
               return (
                 <Pressable
                   key={ex.id}
-                  style={[styles.exChip, active && styles.chipActive]}
+                  style={[styles.exMiniCard, active && styles.exMiniCardActive]}
                   onPress={() => setSelectedExId(ex.id)}
                 >
+                  <ExercisePoseViewer
+                    exerciseId={ex.id}
+                    poseType={ex.poseType}
+                    primaryMuscles={ex.primaryMuscles}
+                    size="mini"
+                    animated={false}
+                  />
                   <Text
-                    style={[styles.chipText, active && styles.chipTextActive]}
+                    style={[
+                      styles.exMiniText,
+                      active && { color: colors.accent },
+                    ]}
                     numberOfLines={1}
                   >
                     {ex.name}
@@ -502,18 +637,38 @@ export function TrainingScreen({
               );
             })}
             <Pressable
-              style={styles.exChip}
+              style={styles.exMiniCard}
               onPress={() => setSubTab('library')}
             >
-              <Text style={[styles.chipText, { color: colors.accent }]}>
-                + Biblioteca
+              <Ionicons name="add-circle-outline" size={20} color={colors.accent} />
+              <Text style={[styles.exMiniText, { color: colors.accent }]}>
+                Biblioteca
               </Text>
             </Pressable>
           </ScrollView>
 
           {/* Hero Exercise Execution Card */}
-          <View style={styles.card}>
-            <ExercisePoseSvg poseType={currentExercise.poseType} />
+          <Animated.View
+            style={[
+              styles.card,
+              {
+                opacity: exFadeAnim,
+                transform: [{ translateX: exSlideAnim }],
+              },
+            ]}
+          >
+            <ExercisePoseViewer
+              exerciseId={currentExercise.id}
+              exerciseName={currentExercise.name}
+              poseType={currentExercise.poseType}
+              primaryMuscles={currentExercise.primaryMuscles}
+              startDesc={currentExercise.start_desc}
+              endDesc={currentExercise.end_desc}
+              targetMusclesPrimary={currentExercise.target_muscles_primary}
+              targetMusclesSecondary={currentExercise.target_muscles_secondary}
+              size="hero"
+              animated
+            />
 
             <View style={styles.rowBetween}>
               <View style={{ flex: 1 }}>
@@ -631,7 +786,7 @@ export function TrainingScreen({
             </Pressable>
 
             {feedback ? <Text style={styles.feedback}>{feedback}</Text> : null}
-          </View>
+          </Animated.View>
 
           {/* Compact Rest Timer */}
           <View style={styles.card}>
@@ -733,6 +888,13 @@ export function TrainingScreen({
                         void triggerLightHaptic(state.settings.hapticsEnabled);
                       }}
                     >
+                      <ExercisePoseViewer
+                        exerciseId={alt.id}
+                        poseType={alt.poseType}
+                        primaryMuscles={alt.primaryMuscles}
+                        size="compact"
+                        animated={false}
+                      />
                       <Text style={styles.altName} numberOfLines={2}>
                         {alt.name}
                       </Text>
@@ -811,101 +973,150 @@ export function TrainingScreen({
               </View>
             )}
           </View>
-        </>
+        </Animated.View>
       ) : null}
 
       {/* ==================== TAB 2: PROGRAMAS POR RANGO ==================== */}
       {subTab === 'programs' ? (
-        <View style={{ gap: theme.spacing.md }}>
-          {TRAINING_PROGRAMS.map((prog) => {
-            const unlocked = isProgramUnlocked(prog, state.player.rank);
-            const expanded = expandedProgId === prog.id && unlocked;
-            const rankColor = colors.ranks[prog.rank];
+        <Animated.View
+          style={{
+            gap: theme.spacing.lg,
+            opacity: tabAnim,
+            transform: [
+              {
+                translateY: tabAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [10, 0],
+                }),
+              },
+            ],
+          }}
+        >
+          <View style={styles.rowBetween}>
+            <View>
+              <Text style={styles.sectionTitle}>PROGRAMAS DE RANGO</Text>
+              <Text style={styles.mutedText}>
+                Rango actual: {state.player.rank} · E → S
+              </Text>
+            </View>
+            <Pressable
+              style={styles.viewAllBtn}
+              onPress={() => {
+                setShowAllProgramsGrid((v) => !v);
+                void triggerLightHaptic(state.settings.hapticsEnabled);
+              }}
+            >
+              <Text style={styles.viewAllText}>
+                {showAllProgramsGrid ? 'Vista por Rango' : 'Ver Todo'}
+              </Text>
+            </Pressable>
+          </View>
 
-            return (
-              <View
-                key={prog.id}
-                style={[
-                  styles.card,
-                  !unlocked && styles.programLockedCard,
-                ]}
-              >
-                <Pressable
-                  onPress={() => {
-                    if (!unlocked) return;
-                    setExpandedProgId((cur) => (cur === prog.id ? '' : prog.id));
-                    void triggerLightHaptic(state.settings.hapticsEnabled);
-                  }}
-                  style={{ gap: 6 }}
-                >
-                  <View style={styles.rowBetween}>
-                    <Text style={[styles.label, { color: rankColor }]}>
-                      RANGO {prog.rank} · {prog.daysPerWeek}×/SEM
-                    </Text>
-                    {unlocked ? (
-                      <Ionicons
-                        name={expanded ? 'chevron-up' : 'chevron-down'}
-                        size={18}
-                        color={colors.accent}
-                      />
-                    ) : (
-                      <View style={styles.lockPill}>
-                        <Ionicons
-                          name="lock-closed"
-                          size={12}
-                          color={colors.textSecondary}
-                        />
-                        <Text style={styles.lockText}>
-                          Requiere Rango {prog.rank}
+          {showAllProgramsGrid ? (
+            <View style={styles.programGrid}>
+              {TRAINING_PROGRAMS.map((prog) => {
+                const unlocked = isProgramUnlocked(prog, state.player.rank);
+                const rankColor = colors.ranks[prog.rank];
+                return (
+                  <Pressable
+                    key={prog.id}
+                    style={styles.programGridItem}
+                    onPress={() => openProgramDetail(prog)}
+                  >
+                    <ProgramCardArt
+                      programId={prog.id}
+                      rank={prog.rank}
+                      variant="card"
+                      locked={!unlocked}
+                    />
+                    <View style={styles.cardTextOverlay} pointerEvents="none">
+                      <View style={[styles.rankTagPill, { borderColor: rankColor }]}>
+                        <Text style={[styles.rankTagText, { color: rankColor }]}>
+                          RANK {prog.rank}
                         </Text>
                       </View>
-                    )}
+                      <Text style={styles.posterTitle} numberOfLines={2}>
+                        {prog.name.toUpperCase()}
+                      </Text>
+                      <Text style={styles.posterMeta}>
+                        {prog.daysPerWeek}×/sem · {prog.equipmentHint}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
+            rankedProgramGroups.map((group) => {
+              const rankColor = colors.ranks[group.rank];
+              return (
+                <View key={group.rank} style={{ gap: 10 }}>
+                  <View style={styles.rowBetween}>
+                    <View style={styles.rowGap}>
+                      <View
+                        style={[styles.rankDot, { backgroundColor: rankColor }]}
+                      />
+                      <Text style={[styles.rankSectionTitle, { color: rankColor }]}>
+                        RANGO {group.rank}
+                      </Text>
+                    </View>
+                    <Pressable onPress={() => setShowAllProgramsGrid(true)}>
+                      <Text style={styles.seeAllLink}>Ver Todo ›</Text>
+                    </Pressable>
                   </View>
-                  <Text style={styles.progName}>{prog.name}</Text>
-                  <Text style={styles.bodyText}>{prog.subtitle}</Text>
-                  <Text style={styles.mutedText}>
-                    Equipo: {prog.equipmentHint}
-                  </Text>
-                </Pressable>
 
-                {expanded ? (
-                  <View style={{ gap: 10, marginTop: 6 }}>
-                    {prog.days.map((day) => (
-                      <View key={`${prog.id}-d${day.dayNumber}`} style={styles.dayBox}>
-                        <View style={styles.rowBetween}>
-                          <Text style={styles.dayTitle}>
-                            Día {day.dayNumber}: {day.title}
-                          </Text>
-                          <Text style={styles.dayXp}>+{day.xpBonus} XP</Text>
-                        </View>
-                        {day.slots.map((slot) => {
-                          const ex = getExerciseById(slot.exerciseId);
-                          return (
-                            <Text
-                              key={`${day.dayNumber}-${slot.exerciseId}`}
-                              style={styles.slotText}
-                            >
-                              • {ex?.name ?? slot.exerciseId} — {slot.sets}×{slot.reps}
-                            </Text>
-                          );
-                        })}
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.rankCarousel}
+                    contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
+                  >
+                    {group.programs.map((prog) => {
+                      const unlocked = isProgramUnlocked(prog, state.player.rank);
+                      return (
                         <Pressable
-                          style={styles.primaryBtn}
-                          onPress={() => handleStartProgramDay(prog.name, day)}
+                          key={prog.id}
+                          style={styles.posterCard}
+                          onPress={() => openProgramDetail(prog)}
                         >
-                          <Ionicons name="play" size={16} color={colors.bg} />
-                          <Text style={styles.primaryBtnText}>
-                            Iniciar Día en Sesión
-                          </Text>
+                          <ProgramCardArt
+                            programId={prog.id}
+                            rank={prog.rank}
+                            variant="card"
+                            locked={!unlocked}
+                          />
+                          <View style={styles.cardTextOverlay} pointerEvents="none">
+                            <View
+                              style={[
+                                styles.rankTagPill,
+                                { borderColor: rankColor },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.rankTagText,
+                                  { color: rankColor },
+                                ]}
+                              >
+                                RANK {prog.rank} · {prog.daysPerWeek}×/SEM
+                              </Text>
+                            </View>
+                            <Text style={styles.posterTitle} numberOfLines={2}>
+                              {prog.name.toUpperCase()}
+                            </Text>
+                            <Text style={styles.posterMeta}>
+                              {prog.equipmentHint}
+                            </Text>
+                          </View>
                         </Pressable>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-              </View>
-            );
-          })}
-        </View>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              );
+            })
+          )}
+        </Animated.View>
       ) : null}
 
       {/* ==================== TAB 3: BIBLIOTECA ==================== */}
@@ -1000,6 +1211,13 @@ export function TrainingScreen({
                   void triggerLightHaptic(state.settings.hapticsEnabled);
                 }}
               >
+                <ExercisePoseViewer
+                  exerciseId={ex.id}
+                  poseType={ex.poseType}
+                  primaryMuscles={ex.primaryMuscles}
+                  size="mini"
+                  animated={false}
+                />
                 <View style={{ flex: 1, gap: 2 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Text style={styles.libName}>{ex.name}</Text>
@@ -1010,7 +1228,7 @@ export function TrainingScreen({
                     ) : null}
                   </View>
                   <Text style={styles.libMeta}>
-                    {ex.primaryMuscles.map((m) => MUSCLE_LABELS[m]).join(', ')} ·{' '}
+                    {ex.target_muscles_primary.join(', ')} ·{' '}
                     {ex.defaultSets}×{ex.defaultRepRange}
                   </Text>
                 </View>
@@ -1277,6 +1495,177 @@ export function TrainingScreen({
           {bioFeedback ? <Text style={styles.feedback}>{bioFeedback}</Text> : null}
         </View>
       ) : null}
+
+      {/* Full-Screen Program Detail Modal */}
+      <Modal
+        visible={detailProgram !== null}
+        animationType="slide"
+        onRequestClose={() => setDetailProgram(null)}
+      >
+        {detailProgram ? (
+          (() => {
+            const unlocked = isProgramUnlocked(detailProgram, state.player.rank);
+            const rankColor = colors.ranks[detailProgram.rank];
+            const firstDay = detailProgram.days[0];
+            return (
+              <View style={styles.detailModalRoot}>
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={{ paddingBottom: 110 }}
+                >
+                  <View style={{ position: 'relative' }}>
+                    <ProgramCardArt
+                      programId={detailProgram.id}
+                      rank={detailProgram.rank}
+                      variant="hero"
+                      locked={!unlocked}
+                    />
+                    <Pressable
+                      style={styles.detailCloseBtn}
+                      onPress={() => setDetailProgram(null)}
+                    >
+                      <Ionicons name="close" size={22} color="#f8fafc" />
+                    </Pressable>
+                  </View>
+
+                  <View style={styles.detailBody}>
+                    <View
+                      style={[
+                        styles.rankTagPill,
+                        { borderColor: rankColor, alignSelf: 'flex-start' },
+                      ]}
+                    >
+                      <Text style={[styles.rankTagText, { color: rankColor }]}>
+                        RANGO {detailProgram.rank} · {detailProgram.equipmentHint}
+                      </Text>
+                    </View>
+                    <Text style={styles.detailHeroTitle}>
+                      {detailProgram.name.toUpperCase()}
+                    </Text>
+                    <Text style={styles.bodyText}>{detailProgram.subtitle}</Text>
+
+                    <Text style={styles.label}>FRECUENCIA SEMANAL</Text>
+                    <View style={styles.chipRow}>
+                      {([3, 4, 5] as const).map((freq) => (
+                        <Pressable
+                          key={freq}
+                          style={[
+                            styles.chip,
+                            selectedFreq === freq && styles.chipActive,
+                          ]}
+                          onPress={() => setSelectedFreq(freq)}
+                        >
+                          <Text
+                            style={[
+                              styles.chipText,
+                              selectedFreq === freq && styles.chipTextActive,
+                            ]}
+                          >
+                            {freq}× / sem
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+
+                    <Text style={styles.label}>DÍAS DEL PROGRAMA</Text>
+                    <View style={{ gap: 12 }}>
+                      {detailProgram.days.map((day) => (
+                        <View
+                          key={`${detailProgram.id}-modal-d${day.dayNumber}`}
+                          style={styles.dayBox}
+                        >
+                          <View style={styles.rowBetween}>
+                            <Text style={styles.dayTitle}>
+                              Día {day.dayNumber}: {day.title}
+                            </Text>
+                            <Text style={styles.dayXp}>+{day.xpBonus} XP</Text>
+                          </View>
+
+                          <View style={{ gap: 8 }}>
+                            {day.slots.map((slot) => {
+                              const ex = getExerciseById(slot.exerciseId);
+                              return (
+                                <View
+                                  key={`${day.dayNumber}-${slot.exerciseId}`}
+                                  style={styles.detailSlotRow}
+                                >
+                                  {ex ? (
+                                    <ExercisePoseViewer
+                                      exerciseId={ex.id}
+                                      poseType={ex.poseType}
+                                      primaryMuscles={ex.primaryMuscles}
+                                      size="mini"
+                                      animated={false}
+                                    />
+                                  ) : null}
+                                  <View style={{ flex: 1 }}>
+                                    <Text style={styles.libName}>
+                                      {ex?.name ?? slot.exerciseId}
+                                    </Text>
+                                    <Text style={styles.libMeta}>
+                                      {slot.sets} series × {slot.reps} reps
+                                    </Text>
+                                  </View>
+                                </View>
+                              );
+                            })}
+                          </View>
+
+                          {unlocked ? (
+                            <Pressable
+                              style={styles.secondaryBtnFull}
+                              onPress={() =>
+                                handleStartProgramDay(detailProgram.name, day)
+                              }
+                            >
+                              <Text style={styles.secondaryBtnText}>
+                                Iniciar Día {day.dayNumber}
+                              </Text>
+                            </Pressable>
+                          ) : null}
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                </ScrollView>
+
+                <View style={styles.detailFooter}>
+                  {unlocked && firstDay ? (
+                    <Pressable
+                      style={styles.primaryBtn}
+                      onPress={() =>
+                        handleStartProgramDay(detailProgram.name, firstDay)
+                      }
+                    >
+                      <Ionicons name="play" size={18} color={colors.bg} />
+                      <Text style={styles.primaryBtnText}>
+                        Iniciar Programa ({selectedFreq}×/sem)
+                      </Text>
+                    </Pressable>
+                  ) : (
+                    <View style={styles.lockedFooterBtn}>
+                      <Ionicons
+                        name="lock-closed"
+                        size={16}
+                        color={colors.textSecondary}
+                      />
+                      <Text style={styles.lockedFooterText}>
+                        Requiere Rango {detailProgram.rank} para desbloquear
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+            );
+          })()
+        ) : null}
+      </Modal>
+
+      <SystemGeneratingOverlay
+        visible={generating}
+        title="GENERANDO..."
+        subtitle="Inicializando secuencia de entrenamiento..."
+      />
     </ScrollView>
   );
 }
@@ -1868,5 +2257,171 @@ const createStyles = (colors: ThemePalette) =>
       fontSize: 9,
       fontWeight: '800',
       color: colors.warning,
+    },
+    exMiniCard: {
+      width: 92,
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: theme.radius.md,
+      padding: 6,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+    },
+    exMiniCardActive: {
+      borderColor: colors.accent,
+      backgroundColor: colors.primarySoft,
+    },
+    exMiniText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.textSecondary,
+      textAlign: 'center',
+    },
+    viewAllBtn: {
+      borderWidth: 1,
+      borderColor: colors.glowBorder,
+      backgroundColor: colors.primarySoft,
+      borderRadius: theme.radius.pill,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+    },
+    viewAllText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: colors.accent,
+    },
+    rankDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+    },
+    rankSectionTitle: {
+      fontSize: 15,
+      fontWeight: '900',
+      letterSpacing: 1.4,
+    },
+    seeAllLink: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textAccent,
+    },
+    rankCarousel: {
+      marginHorizontal: -theme.spacing.lg,
+    },
+    posterCard: {
+      width: 204,
+      height: 266,
+      borderRadius: 16,
+      overflow: 'hidden',
+      position: 'relative',
+    },
+    programGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 10,
+    },
+    programGridItem: {
+      width: '48%',
+      height: 238,
+      borderRadius: 16,
+      overflow: 'hidden',
+      position: 'relative',
+    },
+    cardTextOverlay: {
+      position: 'absolute',
+      left: 12,
+      right: 12,
+      bottom: 12,
+      gap: 4,
+      zIndex: 5,
+    },
+    rankTagPill: {
+      alignSelf: 'flex-start',
+      borderWidth: 1,
+      borderRadius: 6,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      backgroundColor: 'rgba(5, 8, 20, 0.78)',
+    },
+    rankTagText: {
+      fontSize: 9,
+      fontWeight: '900',
+      letterSpacing: 1,
+    },
+    posterTitle: {
+      fontSize: 17,
+      fontWeight: '900',
+      color: '#f8fafc',
+      letterSpacing: 0.4,
+    },
+    posterMeta: {
+      fontSize: 10,
+      fontWeight: '600',
+      color: '#cbd5e1',
+    },
+    detailModalRoot: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
+    detailCloseBtn: {
+      position: 'absolute',
+      top: 42,
+      right: 16,
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: 'rgba(5, 8, 20, 0.78)',
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.22)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    detailBody: {
+      padding: theme.spacing.lg,
+      gap: theme.spacing.md,
+    },
+    detailHeroTitle: {
+      fontSize: 28,
+      fontWeight: '900',
+      color: colors.text,
+      letterSpacing: 0.8,
+    },
+    detailSlotRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: colors.bg,
+      borderRadius: theme.radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 6,
+    },
+    detailFooter: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      padding: theme.spacing.lg,
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.glowBorder,
+    },
+    lockedFooterBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: theme.radius.md,
+      paddingVertical: 13,
+    },
+    lockedFooterText: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: colors.textSecondary,
     },
   });
