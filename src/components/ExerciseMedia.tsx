@@ -8,15 +8,15 @@ export interface ExerciseMediaAsset {
 
 /**
  * Mapa estático 100% offline para Metro bundler.
- * Solo incluye los PNG ya existentes en assets/exercises/ para no romper el build.
- * Los 11 restantes quedan listos en comentarios para activarlos apenas se guarden sus PNG.
+ * Incluye los 25/25 PNG de ejercicios en assets/exercises/.
  */
 export const EXERCISE_ASSET_OVERRIDES: Partial<
   Record<string, ImageSourcePropType>
 > = {
-  // === INTEGRADOS (24 / 25) ===
+  // === INTEGRADOS (25 / 25) ===
   pushup: require('../../assets/exercises/pushup.png'),
   db_bench_press: require('../../assets/exercises/db_bench_press.png'),
+  bb_bench_press: require('../../assets/exercises/bb_bench_press.png'),
   cable_chest_press: require('../../assets/exercises/cable_chest_press.png'),
   machine_chest_press: require('../../assets/exercises/machine_chest_press.png'),
   db_shoulder_press: require('../../assets/exercises/db_shoulder_press.png'),
@@ -39,9 +39,6 @@ export const EXERCISE_ASSET_OVERRIDES: Partial<
   plank_crunch: require('../../assets/exercises/plank_crunch.png'),
   cable_crunch: require('../../assets/exercises/cable_crunch.png'),
   burpees: require('../../assets/exercises/burpees.png'),
-
-  // === PENDIENTE (1 / 25 — descomentar al guardar bb_bench_press.png en assets/exercises/) ===
-  // bb_bench_press: require('../../assets/exercises/bb_bench_press.png'),
 };
 
 export const EXERCISE_MEDIA: Partial<Record<string, ExerciseMediaAsset>> =
